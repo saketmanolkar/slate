@@ -9,17 +9,20 @@ Open Slate.xcodeproj and choose Slate-Mac with My Mac, or Slate-iPhone with an i
 Run these commands from the Slate directory once full Xcode and the iOS platform are installed.
 
 ```sh
-xcodebuild -project Slate.xcodeproj -scheme Slate-Mac -destination 'platform=macOS' build
-xcodebuild -project Slate.xcodeproj -scheme Slate-iPhone -destination 'generic/platform=iOS Simulator' build
+xcodebuild -project Slate.xcodeproj -scheme Slate-Mac -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/XcodeMac build
+xcodebuild -project Slate.xcodeproj -scheme Slate-iPhone -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/XcodePhone build
 mkdir -p .build
-xcrun swiftc Shared/Workspace.swift Tests/WorkspaceChecks.swift -o .build/checks
-.build/checks
+xcrun swiftc Shared/Workspace.swift Tests/WorkspaceChecks.swift -o .build/xcode-checks
+.build/xcode-checks
 ```
 
-## Verification record
+## Phase 1 verification · 29 December 2026
 
-On this Apple silicon Mac, Swift 6.0.3 from Command Line Tools compiled the shared and Mac sources directly. The installed tools have duplicate SwiftBridging module maps. The local build used a temporary compiler overlay under .build to mask the older duplicate, without changing system files. The resulting ad hoc signed .build/Slate.app launched and displayed Scene 04 and Production. The shared checks passed. The project property list, scheme target references and source memberships were validated separately.
+Both schemes built with Xcode 27.3 (27C47) on an Apple silicon Mac running macOS 27.3. The shared navigation checks passed for 11 distinct scenes, four scene sections and five resource categories.
 
-Full Xcode and the iOS SDK were unavailable. The Xcode commands above remain unverified. The iPhone sources passed syntax parsing only. Before closing Phase 1, launch both schemes, expand Scene 04 on iPhone, open Production, return to Scenes and switch to Resources. Record the actual OS and runtime versions.
+- **Mac** — Slate launched locally. Scene 04 opened Production. Switching to Resources and back preserved the selected scene.
+- **iPhone 17 simulator** — Slate launched on iOS 27.3 (24C64). The DATURA list showed all 11 scenes. Expanding Scene 04 showed Script, Pre-production, Production and Post-production. Production opened under Apartment Search. Back kept the scene expanded. Resources listed Screenplay, Documents, Prop Inventory, Locations and Casting & Crew. Returning to Scenes worked.
+
+Physical iPhone signing, installation and testing remain pending.
 
 See [the roadmap](Documentation/DevelopmentRoadmap.md) and [project guide](AGENTS.md).

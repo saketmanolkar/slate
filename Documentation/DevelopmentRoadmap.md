@@ -1,6 +1,8 @@
 # Slate · Development roadmap
 
-**Phase 1 in progress.** Both prototype directions are approved. The Mac shell launched locally and Scene 04 → Production was verified. Shared navigation checks passed. The iPhone shell passed syntax parsing only. Full Xcode and an iOS runtime are still needed to verify both shared schemes and the iPhone launch. See [build instructions](../README.md). Persistence and backend work have not started.
+**Phase 1 complete.** Both native apps built and launched. Scene 04 → Production and Resources were verified on macOS 27.3 and an iPhone 17 simulator running iOS 27.3. Shared navigation checks passed. See the [build commands and verification record](../README.md).
+
+**Next up is Phase 2, local persistence.** The current app uses temporary scenes and placeholder pages. Work on storage and sync has not started.
 
 ## Mac review
 
@@ -21,7 +23,7 @@ Use Scene 04 as the walkthrough. Keep the scene list available while reading the
 ## Decisions still needed
 
 - During Mac design, settle the window layout, shortcuts and behaviour for a manually added scene with no screenplay anchor.
-- During setup, record actual OS and Xcode versions, target structure and provisioning steps. Keep a free Apple account for now.
+- Before physical iPhone testing, confirm the phone’s iOS version and record the signing and installation steps using the free Apple account.
 - Before sync work, confirm sign-in, storage limits, backup retention and how to recover divergent copies. Use test material before any live transfer.
 
 Mark a phase complete only with evidence. Keep prototype interactions and real device results distinct. Return to the [project guide](../AGENTS.md) for the full documentation map.
