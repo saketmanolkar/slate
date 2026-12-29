@@ -1,6 +1,6 @@
 # Slate · Data models
 
-This is a proposed logical model for [version one](ProductRequirements.md). It describes shared behaviour before SwiftData classes or SQL tables exist.
+[Film.swift](../Shared/Film.swift) and [Workspace.swift](../Shared/Workspace.swift) define the shared value types for [version one](ProductRequirements.md). SwiftData stores one versioned film payload. Array positions express order, and UUIDs identify records across edits and exports. The stored next take number survives deletion of the last take. The Phase 2 screens expose notes and backups. The other record types support later workflows.
 
 ## Identity and relationships
 

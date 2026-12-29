@@ -6,7 +6,7 @@ Use Xcode and a shared Swift codebase for native SwiftUI apps on macOS and iPhon
 
 Use a free Apple account for personal development. Plan for periodic iPhone reprovisioning. Check [Apple's current Personal Team limits](https://developer.apple.com/help/account/basics/about-your-developer-account/) before shoots. Test installing over an existing build with the same app identity and back up first. Keep offline access independent of Supabase availability.
 
-## Proposed boundaries
+## Component boundaries
 
 | Component | Responsibility |
 | --- | --- |
@@ -16,11 +16,21 @@ Use a free Apple account for personal development. Plan for periodic iPhone repr
 | Screenplay import | Read the Fade In archive, render formatted paragraphs, compare drafts and apply reviewed matches |
 | Snapshot service | Encode and validate portable film data, stage files and implement [manual transfers](Synchronisation.md) |
 
-Keep platform views independent of the remote schema. Write to the local store first. Test the snapshot format with local files before connecting a service. Decide the Xcode target and package structure during setup.
+Keep platform views independent of the remote schema. Write to the local store first. Test the snapshot format with local files before connecting a service. The Mac and iPhone targets compile the same shared Swift sources.
+
+## Local storage in Phase 2
+
+Slate stores a single ordered film as versioned JSON in one SwiftData record. This makes a film replacement and its rollback copy one database save. A record with zero scenes is a valid film. Initialisation runs only when the record is absent. A read failure shows an error and leaves the existing store alone.
+
+The app shares a draft across its windows. Each note change validates and saves the structured film synchronously. A local generation check catches stale copies. The generation, pending flag, base revision and previous film stay on the device. The schema migration test uses a synthetic baseline because Phase 1 had no persistent store. The payload version is independent of the SwiftData schema.
+
+The Files directory in Application Support holds immutable content named by its SHA-256 digest. Only a file ID, kind, size and digest travel in the film. Local JSON backups also include file bytes keyed by digest. Restore validates the payload, links and bytes, stages files and checks the edit generation before saving. A failed restore may leave unused files. Keep them until a cleanup policy accounts for every retained copy.
+
+This approach suits a small film. Full-film saves and in-memory backup encoding should be profiled with the imported screenplay and scouting photos before relying on large projects.
 
 ## Initial data
 
-The development inputs are the working .fadein file in the parent DATURA folder and DATURA PRE PROD.pdf in the filmmaker's Downloads folder. Avoid absolute runtime paths. Prepare private app-owned copies for testing and extract the existing breakdown and resource data once. The app should never require access to the Mac's Downloads folder on iPhone.
+The development inputs are the working .fadein file in the separate Documents/Datura folder and DATURA PRE PROD.pdf in the filmmaker's Downloads folder. Avoid absolute runtime paths. Prepare private app-owned copies for testing and extract the existing breakdown and resource data once. The app should never require access to the Mac's Downloads folder on iPhone.
 
 Use a durable initialisation marker. A blank list after deliberate deletion must stay blank. A restored installation should be able to pull an existing remote snapshot without publishing fresh seed data. Keep original PDFs separate from editable breakdown records.
 
@@ -34,4 +44,4 @@ Use a durable initialisation marker. A blank list after deliberate deletion must
 
 ## Open decisions
 
-Choose deployment targets after checking the devices, evaluate a compatible archive reader, and decide how manually added scenes without script anchors appear. Prototype the match review before fixing thresholds. Select sign-in and backup retention before remote integration. See [Development roadmap](DevelopmentRoadmap.md).
+The initial targets are macOS 14 and iOS 17. Evaluate a compatible archive reader, and decide how manually added scenes without script anchors appear. Prototype the match review before fixing thresholds. Select sign-in and backup retention before remote integration. See [Development roadmap](DevelopmentRoadmap.md).

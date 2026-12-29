@@ -2,7 +2,8 @@ import SwiftUI
 
 struct PhoneWorkspace: View {
     @Environment(\.colorScheme) private var scheme
-    @State private var openScene: String?
+    @EnvironmentObject private var session: FilmSession
+    @State private var openScene: UUID?
     @State private var section = Workspace.scenes
 
     var body: some View {
@@ -12,7 +13,7 @@ struct PhoneWorkspace: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         FilmHeading(size: 74).padding(.vertical, 20)
-                        ForEach(FilmScene.datura) { scene in
+                        ForEach(session.scenes) { scene in
                             Divider()
                             sceneRow(scene)
                         }
@@ -21,6 +22,7 @@ struct PhoneWorkspace: View {
                 }
                 .background(style.canvas)
                 .navigationTitle("Slate")
+                .toolbar { BackupMenu() }
                 .navigationBarTitleDisplayMode(.inline)
             }
             .tabItem { Label("Scenes", systemImage: "list.bullet") }
@@ -38,6 +40,7 @@ struct PhoneWorkspace: View {
                 .scrollContentBackground(.hidden)
                 .background(style.canvas)
                 .navigationTitle("Resources")
+                .toolbar { BackupMenu() }
             }
             .tabItem { Label("Resources", systemImage: "folder") }
             .tag(Workspace.resources)
@@ -64,7 +67,7 @@ struct PhoneWorkspace: View {
         if expanded {
             ForEach(Stage.allCases, id: \.self) { stage in
                 NavigationLink {
-                    FoundationNotice(title: stage.rawValue, symbol: "film", detail: stage.description)
+                    SceneSection(sceneID: scene.id, stage: stage)
                         .navigationTitle(scene.name)
                         .navigationBarTitleDisplayMode(.inline)
                 } label: {

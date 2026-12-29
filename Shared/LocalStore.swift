@@ -1,0 +1,215 @@
+import Foundation
+import CryptoKit
+import SwiftData
+
+// One small, ordered film is the transaction boundary. File bytes stay outside SwiftData.
+// The minimal schema is kept as a migration fixture. Phase 1 never wrote a store.
+enum BaselineSchema: VersionedSchema {
+    static var versionIdentifier = Schema.Version(1, 0, 0)
+    static var models: [any PersistentModel.Type] { [LocalFilm.self] }
+
+    @Model final class LocalFilm {
+        @Attribute(.unique) var key: String
+        var payload: Data
+
+        init(payload: Data) {
+            key = "current"
+            self.payload = payload
+        }
+    }
+}
+
+enum LocalSchema: VersionedSchema {
+    static var versionIdentifier = Schema.Version(2, 0, 0)
+    static var models: [any PersistentModel.Type] { [LocalFilm.self] }
+
+    @Model final class LocalFilm {
+        @Attribute(.unique) var key: String
+        var payload: Data
+        var previous: Data?
+        var generation: Int = 0
+        var pending: Bool = false
+        var baseRevision: Int?
+
+        init(payload: Data) {
+            key = "current"
+            self.payload = payload
+        }
+    }
+}
+
+enum LocalMigration: SchemaMigrationPlan {
+    static var schemas: [any VersionedSchema.Type] { [BaselineSchema.self, LocalSchema.self] }
+    static var stages: [MigrationStage] {
+        [.lightweight(fromVersion: BaselineSchema.self, toVersion: LocalSchema.self)]
+    }
+}
+
+private extension Data {
+    var digest: String {
+        SHA256.hash(data: self).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+struct FilmPayload: Codable {
+    let version: Int
+    let film: Film
+
+    static func encode(_ film: Film) throws -> Data {
+        try film.validate()
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(FilmPayload(version: 1, film: film))
+    }
+
+    static func decode(_ data: Data) throws -> Film {
+        struct Header: Decodable { let version: Int }
+        let decoder = JSONDecoder()
+        guard try decoder.decode(Header.self, from: data).version == 1 else { throw FilmError.unsupported }
+        let film = try decoder.decode(FilmPayload.self, from: data).film
+        try film.validate()
+        return film
+    }
+}
+
+// Portable, self-contained export. Keep device-only state and paths out of the archive.
+struct FilmBackup: Codable {
+    let payload: Data
+    let checksum: String
+    let attachments: [String: Data]
+
+    func unpack() throws -> Film {
+        guard checksum == payload.digest else { throw FilmError.damaged }
+        let film = try FilmPayload.decode(payload)
+        guard Set(attachments.keys) == Set(film.files.map(\.sha256)) else { throw FilmError.invalidFile }
+        for file in film.files {
+            guard let bytes = attachments[file.sha256], bytes.count == file.size, bytes.digest == file.sha256
+            else { throw FilmError.invalidFile }
+        }
+        return film
+    }
+}
+
+struct FilmFiles {
+    let directory: URL
+
+    func store(_ bytes: Data, kind: FilmFile.Kind) throws -> FilmFile {
+        let file = FilmFile(id: UUID(), kind: kind, size: bytes.count, sha256: bytes.digest)
+        try materialize(bytes, as: file)
+        return file
+    }
+
+    // Only computed digests become paths. Renaming a document never moves its contents.
+    func materialize(_ bytes: Data, as file: FilmFile) throws {
+        let digest = bytes.digest
+        guard digest == file.sha256, bytes.count == file.size else { throw FilmError.invalidFile }
+        let url = directory.appendingPathComponent(digest)
+        if FileManager.default.fileExists(atPath: url.path), (try? read(file)) != nil { return }
+        try bytes.write(to: url, options: .atomic)
+        _ = try read(file)
+    }
+
+    func read(_ file: FilmFile) throws -> Data {
+        guard file.sha256.count == 64, file.sha256.allSatisfy(\.isHexDigit) else { throw FilmError.invalidFile }
+        let bytes = try Data(contentsOf: directory.appendingPathComponent(file.sha256))
+        guard bytes.count == file.size, bytes.digest == file.sha256 else { throw FilmError.invalidFile }
+        return bytes
+    }
+}
+
+@MainActor
+final class LocalStore {
+    typealias Record = LocalSchema.LocalFilm
+    private let container: ModelContainer
+    let files: FilmFiles
+    private(set) var film: Film
+    private(set) var generation: Int
+    private(set) var pending: Bool
+    private(set) var hasPrevious: Bool
+
+    nonisolated static var defaultRoot: URL {
+        URL.applicationSupportDirectory.appending(path: "com.saketmanolkar.slate", directoryHint: .isDirectory)
+    }
+
+    init(root: URL = LocalStore.defaultRoot) throws {
+        let directory = root.appendingPathComponent("Files", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        files = FilmFiles(directory: directory)
+        let schema = Schema(versionedSchema: LocalSchema.self)
+        let config = ModelConfiguration(schema: schema, url: root.appendingPathComponent("Slate.store"),
+                                        cloudKitDatabase: .none)
+        container = try ModelContainer(for: schema, migrationPlan: LocalMigration.self, configurations: [config])
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        let records = try context.fetch(FetchDescriptor<Record>())
+        let record: Record
+        if let existing = records.first {
+            guard records.count == 1, existing.key == "current" else { throw FilmError.damaged }
+            record = existing
+        } else {
+            // Presence of the row is the marker, even when every scene has been removed.
+            record = Record(payload: try FilmPayload.encode(.initial()))
+            context.insert(record)
+            try context.save()
+        }
+        film = try FilmPayload.decode(record.payload)
+        generation = record.generation
+        pending = record.pending
+        hasPrevious = record.previous != nil
+    }
+
+    func save(_ candidate: Film) throws {
+        guard candidate != film else { return }
+        let known = Set(film.files)
+        for file in candidate.files where !known.contains(file) { _ = try files.read(file) }
+        try commit(candidate, replacing: false)
+    }
+
+    func exportBackup(draft: Film? = nil) throws -> Data {
+        let snapshot = draft ?? film
+        let payload = try FilmPayload.encode(snapshot)
+        var attachments: [String: Data] = [:]
+        for file in snapshot.files { attachments[file.sha256] = try files.read(file) }
+        return try JSONEncoder().encode(FilmBackup(payload: payload, checksum: payload.digest, attachments: attachments))
+    }
+
+    func restore(_ data: Data, expectedGeneration: Int) throws {
+        guard generation == expectedGeneration else { throw FilmError.stale }
+        let backup = try JSONDecoder().decode(FilmBackup.self, from: data)
+        let candidate = try backup.unpack()
+        // All bytes are checked first. Interrupted staging can only leave unused files.
+        for file in candidate.files {
+            guard let bytes = backup.attachments[file.sha256] else { throw FilmError.invalidFile }
+            try files.materialize(bytes, as: file)
+        }
+        try commit(candidate, replacing: true)
+    }
+
+    func undoRestore(expectedGeneration: Int) throws {
+        guard generation == expectedGeneration else { throw FilmError.stale }
+        let context = ModelContext(container)
+        guard let previous = try context.fetch(FetchDescriptor<Record>()).first?.previous else {
+            throw FilmError.damaged
+        }
+        let candidate = try FilmPayload.decode(previous)
+        for file in candidate.files { _ = try files.read(file) }
+        try commit(candidate, replacing: true)
+    }
+
+    private func commit(_ candidate: Film, replacing: Bool) throws {
+        let payload = try FilmPayload.encode(candidate)
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        guard let record = try context.fetch(FetchDescriptor<Record>()).first,
+              record.generation == generation else { throw FilmError.stale }
+        if replacing { record.previous = record.payload }
+        record.payload = payload
+        record.generation += 1
+        record.pending = true
+        try context.save()
+        film = candidate
+        generation = record.generation
+        pending = true
+        hasPrevious = record.previous != nil
+    }
+}

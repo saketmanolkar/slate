@@ -1,25 +1,34 @@
-// Temporary navigation fixtures. Phase 3 replaces these with imported scenes.
-struct FilmScene: Identifiable, Hashable {
-    let number: String
-    let name: String
-    let setting: String
+import Foundation
 
-    // Only used for the static list. Persistent scenes will have stable IDs.
-    var id: String { number }
+struct FilmScene: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var number: String
+    var name: String
+    var setting: String
+    var anchor: UUID?
+    var archived = false
+    var wrapped = false
+    var preNotes = ""
+    var postNotes = ""
+    var categories: [BreakdownCategory] = []
+    var shots: [Shot] = []
 
-    static let datura = [
-        FilmScene(number: "01", name: "Black Void", setting: "INT. Black void · Timeless"),
-        FilmScene(number: "02", name: "Streetlamp", setting: "EXT. City street · Night"),
-        FilmScene(number: "03", name: "Apartment Hallway", setting: "INT. Apartment hallway · Night"),
-        FilmScene(number: "04", name: "Apartment Search", setting: "INT. Apartment · Continued"),
-        FilmScene(number: "05", name: "Elevator", setting: "INT. Apartment hallway · Night"),
-        FilmScene(number: "06", name: "Moped Departure", setting: "EXT. Apartment building · Night"),
-        FilmScene(number: "07", name: "Motorcycle Accident", setting: "EXT. City street · Night"),
-        FilmScene(number: "08", name: "Hospital Callback", setting: "EXT. Another city street · Night"),
-        FilmScene(number: "09", name: "Crossroads", setting: "EXT. Another city street · Night"),
-        FilmScene(number: "10", name: "Abandoned Building", setting: "EXT. Abandoned building · Night"),
-        FilmScene(number: "11", name: "Hostage Reveal", setting: "INT. Abandoned building · Night")
-    ]
+    // Initial index only. Preserve these IDs and edits during the Phase 3 import.
+    static var datura: [FilmScene] {
+        [
+            FilmScene(number: "01", name: "Black Void", setting: "INT. Black void · Timeless"),
+            FilmScene(number: "02", name: "Streetlamp", setting: "EXT. City street · Night"),
+            FilmScene(number: "03", name: "Apartment Hallway", setting: "INT. Apartment hallway · Night"),
+            FilmScene(number: "04", name: "Apartment Search", setting: "INT. Apartment · Continued"),
+            FilmScene(number: "05", name: "Elevator", setting: "INT. Apartment hallway · Night"),
+            FilmScene(number: "06", name: "Moped Departure", setting: "EXT. Apartment building · Night"),
+            FilmScene(number: "07", name: "Motorcycle Accident", setting: "EXT. City street · Night"),
+            FilmScene(number: "08", name: "Hospital Callback", setting: "EXT. Another city street · Night"),
+            FilmScene(number: "09", name: "Crossroads", setting: "EXT. Another city street · Night"),
+            FilmScene(number: "10", name: "Abandoned Building", setting: "EXT. Abandoned building · Night"),
+            FilmScene(number: "11", name: "Hostage Reveal", setting: "INT. Abandoned building · Night")
+        ]
+    }
 }
 
 enum Stage: String, CaseIterable {

@@ -39,10 +39,11 @@ struct SlateMark: Shape {
 
 struct FilmHeading: View {
     var size: CGFloat
+    @EnvironmentObject private var session: FilmSession
 
     var body: some View {
         HStack {
-            Text("DATURA")
+            Text(session.film?.title ?? "")
                 .font(.system(size: size, weight: .heavy))
                 .tracking(-size * 0.07)
                 .lineLimit(1)
@@ -81,7 +82,7 @@ struct FoundationNotice: View {
 
     var body: some View {
         ContentUnavailableView(title, systemImage: symbol,
-            description: Text([detail, "Navigation preview · Phase 1"]
+            description: Text([detail, "Coming in a later phase"]
                 .filter { !$0.isEmpty }.joined(separator: "\n")))
     }
 }

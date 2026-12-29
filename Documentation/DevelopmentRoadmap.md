@@ -2,7 +2,9 @@
 
 **Phase 1 complete.** Both native apps built and launched. Scene 04 → Production and Resources were verified on macOS 27.3 and an iPhone 17 simulator running iOS 27.3. Shared navigation checks passed. See the [build commands and verification record](../README.md).
 
-**Next up is Phase 2, local persistence.** The current app uses temporary scenes and placeholder pages. Work on storage and sync has not started.
+**Phase 2 complete.** SwiftData stores the local film. Both apps expose the same two editable note fields per scene. Cross-process autosave, migration, file integrity, backup restore and rollback passed in temporary Mac stores. See [Phase 2 verification](../README.md#phase-2-verification--29-december-2026).
+
+**Next up is Phase 3, DATURA integration.** Reconcile the imported scenes with the existing IDs and notes. Keep the current 11-scene index intact until the import succeeds. Production and resource editing screens remain in the platform phases. Sync remains in Phase 6.
 
 ## Mac review
 
