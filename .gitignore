@@ -1,0 +1,17 @@
+.DS_Store
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.env*
+*.xcconfig
+*.p12
+*.mobileprovision
+*.fadein
+*.pdf
+*.sqlite*
+*.store*
+*.mov
+*.mp4
+Private/
+Backups/
