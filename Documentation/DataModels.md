@@ -1,6 +1,6 @@
 # Slate · Data models
 
-[Film.swift](../Shared/Film.swift) and [Workspace.swift](../Shared/Workspace.swift) define the shared value types for [version one](ProductRequirements.md). SwiftData stores one versioned film payload. Array positions express order, and UUIDs identify records across edits and exports. The stored next take number survives deletion of the last take. The Phase 2 screens expose notes and backups. The other record types support later workflows.
+[Film.swift](../Shared/Film.swift) and [Workspace.swift](../Shared/Workspace.swift) define the shared value types for [version one](ProductRequirements.md). SwiftData stores one versioned film payload. Array positions express order, and UUIDs identify records across edits and exports. The stored next take number survives deletion of the last take. Phase 3 adds a linked screenplay, draft review, a PDF reader and read-only breakdown and resource lists alongside editable notes and backups.
 
 ## Identity and relationships
 
@@ -32,7 +32,7 @@ Give each record an app-owned stable ID that travels with the snapshot. Keep dis
 
 ## DATURA checks
 
-The initial film has 11 scenes, nine populated breakdowns, 18 location entries to review and seven casting rows. The two streetlamp appearances link Scenes 02 and 08. Scene 07 spans multiple places. The backpack and duffel bag are different props. Preserve unknown quantities and unassigned people for review. Keep illustrative production data out of first launch.
+The initial film has 11 scenes, nine populated breakdowns, 18 location entries to review and seven casting rows. The two streetlamp appearances link Scenes 02 and 08. Scene 07 spans multiple places. The 13 inventory groups yield 14 entries because the backpack and duffel bag are separate props. Each PDF category’s instructions stay together as one text item. Inventory and location links are stored separately. Preserve unknown quantities and unassigned people for review. Keep illustrative production data out of first launch.
 
 ## Device-only state
 

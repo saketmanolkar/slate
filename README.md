@@ -1,6 +1,21 @@
 # Slate
 
-**Phase 2 is complete.** Slate saves scene notes on this device. The 11 DATURA scenes are a one-time starting index. Screenplay import, populated breakdowns, production controls and remote sync are still ahead.
+**Phase 3 is complete.** The personal builds include the DATURA screenplay, nine scene breakdowns and the pre-production PDF. Everything stays local. Production controls, resource editing and Supabase transfers are still ahead.
+
+## Explore DATURA
+
+1. Open **Scene 04 → Script** to jump to Apartment Search. Scroll in either direction to read the rest of the screenplay.
+2. Open **Pre-production → Scene breakdown** for categories, props and locations. The PDF supplies breakdowns for Scenes 03–11. Scene 02 has resource links only. Scene 01 starts empty. Notes are editable. The imported lists are read-only in this phase.
+3. In **Resources**, open **Documents** for the PDF or **Screenplay** for the full script. Prop Inventory and Locations list linked scenes. Casting & Crew includes unassigned roles.
+4. To revise the script, use **Update Screenplay** and choose a local `.fadein` file. Reusing a filename is fine. Review each match, compare text, link changed scenes to their previous entries and mark additions as **New scene**. Check **Will be archived** before confirming **Apply**. Cancel leaves the film intact.
+
+**Revert** restores the entire film as it was before the last screenplay change, including notes and takes. The displaced version becomes the next rollback copy. Export a backup first to keep any later work separately.
+
+## Private setup on a fresh checkout
+
+A checkout contains the scene index and code. To bring an existing film to a second installation, restore a private backup. To recreate the starting data, put working copies of the reviewed 11-scene Fade In file and 15-page DATURA PRE PROD PDF in `Seed/Private/`, one file of each type. Run `python3 Tools/prepare_datura.py` from the project root before building. The tool expects the reviewed page layout. Use Update Screenplay for subsequent drafts.
+
+Git ignores the source copies and generated index. **Personal builds bundle the contents of Seed.** Keep those apps, archives and backups private. The initial import checks file digests and the original scene list before saving. It preserves existing scene IDs and notes. Without the private files, the app can still open the index and import a screenplay manually.
 
 ## Try offline editing
 
@@ -24,9 +39,16 @@ xcodebuild -project Slate.xcodeproj -scheme Slate-iPhone -destination 'generic/p
 mkdir -p .build
 xcrun swiftc Shared/Workspace.swift Shared/Film.swift Tests/WorkspaceChecks.swift -o .build/xcode-checks
 .build/xcode-checks
-xcrun swiftc Shared/Workspace.swift Shared/Film.swift Shared/LocalStore.swift Shared/FilmSession.swift Shared/SlateStyle.swift Tests/StorageChecks.swift -o .build/storage-checks
+xcrun swiftc Shared/{Workspace,Film,LocalStore,FadeIn,Revision,FilmSession,SlateStyle,ScreenplayView,FilmResources}.swift Tests/StorageChecks.swift -o .build/storage-checks
 .build/storage-checks
+python3 Tests/run_import_checks.py
 ```
+
+## Phase 3 verification · 30 December 2026
+
+Both Xcode 27.3 schemes built. The Mac and iPhone 17 simulator stores retained the Phase 2 scene IDs and notes. Checks compared all 256 script paragraphs and styles, 11 scene links and both file digests with the local originals. The imported film has nine breakdowns, 14 inventory entries, 18 locations and seven casting rows. On Mac, Scene 04 and Scene 11 opened different parts of the reader. Scene 04’s breakdown expanded and the PDF opened from Documents.
+
+The navigation and storage suites passed again. The import suite uses temporary films to exercise invalid input, ambiguous headings, a same-filename revision, insertion, movement, dialogue changes, renumbering, archiving, reinstatement, stale reviews and whole-film rollback after relaunch. It checks the private DATURA migration and backup round trip when the index is available. Applying a revision through the native file picker and testing on a physical iPhone remain pending.
 
 ## Phase 2 verification · 29 December 2026
 

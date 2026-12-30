@@ -218,7 +218,7 @@ extension Film {
             guard kinds[script.fileID] == .screenplay else { throw FilmError.invalidLink }
             for paragraph in script.paragraphs {
                 try claim(paragraph.id)
-                anchors.insert(paragraph.id)
+                if paragraph.style == "Scene Heading" { anchors.insert(paragraph.id) }
             }
         }
         for doc in documents {
@@ -235,7 +235,7 @@ extension Film {
         let locationIDs = Set(locations.map(\.id))
         for scene in scenes {
             try claim(scene.id)
-            if let anchor = scene.anchor, !anchors.contains(anchor) { throw FilmError.invalidLink }
+            if let anchor = scene.anchor, anchors.remove(anchor) == nil { throw FilmError.invalidLink }
             var links = Set<BreakdownValue>()
             for category in scene.categories {
                 try claim(category.id)

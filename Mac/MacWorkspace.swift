@@ -50,7 +50,7 @@ struct MacWorkspace: View {
                     SceneSection(sceneID: scene.id, stage: stage)
                         .id(scene.id)
                 } else if section == .resources, let resource {
-                    FoundationNotice(title: resource.rawValue, symbol: resource.symbol)
+                    FilmResources(resource: resource).id(resource)
                 } else {
                     Text("Select an item in the sidebar.")
                 }

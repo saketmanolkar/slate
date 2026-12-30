@@ -31,7 +31,7 @@ struct PhoneWorkspace: View {
             NavigationStack {
                 List(Resource.allCases, id: \.self) { item in
                     NavigationLink {
-                        FoundationNotice(title: item.rawValue, symbol: item.symbol)
+                        FilmResources(resource: item).id(item)
                     } label: {
                         Label(item.rawValue, systemImage: item.symbol)
                     }

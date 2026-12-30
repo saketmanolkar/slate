@@ -1,3 +1,4 @@
+import PDFKit
 import SwiftUI
 
 // All windows share a single draft. A failed save leaves that draft visible for retry.
@@ -5,6 +6,7 @@ import SwiftUI
 final class FilmSession: ObservableObject {
     @Published private(set) var film: Film?
     @Published private(set) var failure: String?
+    @Published var seedError: String?
     @Published private(set) var workspaceID = UUID()
     private var store: LocalStore?
     private let root: URL
@@ -17,6 +19,10 @@ final class FilmSession: ObservableObject {
     func open() {
         do {
             let local = try LocalStore(root: root)
+            if root == LocalStore.defaultRoot, let bundle = Bundle.main.resourceURL {
+                do { try local.installSeed(from: bundle.appendingPathComponent("Seed/Private")) }
+                catch { seedError = error.localizedDescription }
+            }
             store = local
             film = local.film
             failure = nil
@@ -49,6 +55,30 @@ final class FilmSession: ObservableObject {
         }
     }
 
+    var hasScriptHistory: Bool { store?.hasScriptHistory == true }
+
+    func apply(_ revision: Revision) throws {
+        guard let store, failure == nil else { throw FilmError.stale }
+        try store.apply(revision)
+        film = store.film
+        workspaceID = UUID()
+    }
+
+    func undoScript(generation: Int) throws {
+        guard let store, failure == nil else { throw FilmError.stale }
+        try store.undoScript(expectedGeneration: generation)
+        film = store.film
+        workspaceID = UUID()
+    }
+
+    func document(_ doc: FilmDocument) throws -> PDFDocument {
+        guard let store, let file = film?.files.first(where: { $0.id == doc.fileID }),
+              file.kind == .pdf, let pdf = PDFDocument(data: try store.files.read(file)) else {
+            throw FilmError.invalidFile
+        }
+        return pdf
+    }
+
     func backup() throws -> Data {
         guard let store, let film else { throw FilmError.damaged }
         return try store.exportBackup(draft: film)
@@ -73,9 +103,26 @@ struct SceneSection: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        if stage == .pre || stage == .post {
+        if stage == .script {
+            if let script = session.film?.screenplay,
+               let anchor = session.scenes.first(where: { $0.id == sceneID })?.anchor {
+                ScriptReader(script: script, anchor: anchor)
+            } else {
+                ContentUnavailableView("No linked heading", systemImage: "doc.text",
+                                       description: Text("Open Screenplay in Resources to read or update the script."))
+            }
+        } else if stage == .pre || stage == .post {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    if stage == .pre, let film = session.film,
+                       let scene = session.scenes.first(where: { $0.id == sceneID }) {
+                        DisclosureGroup {
+                            Breakdown(scene: scene, film: film).padding(.top, 12)
+                        } label: {
+                            Label("Scene breakdown", systemImage: "list.bullet").font(.headline)
+                        }
+                        Divider()
+                    }
                     Text("Edit Notes").font(.title.bold())
                     editor("Pre-production", field: \.preNotes)
                     editor("Post-production", field: \.postNotes)

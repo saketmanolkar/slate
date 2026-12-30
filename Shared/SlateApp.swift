@@ -29,6 +29,11 @@ private struct FilmRoot: View {
                 #endif
             }
             .id(session.workspaceID)
+            .alert("Starting data unavailable", isPresented: Binding(
+                get: { session.seedError != nil }, set: { if !$0 { session.seedError = nil } }
+            )) { Button("OK") { session.seedError = nil } } message: {
+                Text(session.seedError ?? "")
+            }
             .safeAreaInset(edge: .top) {
                 if let error = session.failure {
                     HStack {

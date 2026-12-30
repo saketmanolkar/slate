@@ -38,10 +38,23 @@ enum LocalSchema: VersionedSchema {
     }
 }
 
+enum ScriptSchema: VersionedSchema {
+    static var versionIdentifier = Schema.Version(3, 0, 0)
+    static var models: [any PersistentModel.Type] { [LocalSchema.LocalFilm.self, ScriptHistory.self] }
+
+    // The existence of this row also records that the private initial import was handled.
+    @Model final class ScriptHistory {
+        @Attribute(.unique) var key: String
+        var previous: Data?
+        init() { key = "script" }
+    }
+}
+
 enum LocalMigration: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [BaselineSchema.self, LocalSchema.self] }
+    static var schemas: [any VersionedSchema.Type] { [BaselineSchema.self, LocalSchema.self, ScriptSchema.self] }
     static var stages: [MigrationStage] {
-        [.lightweight(fromVersion: BaselineSchema.self, toVersion: LocalSchema.self)]
+        [.lightweight(fromVersion: BaselineSchema.self, toVersion: LocalSchema.self),
+         .lightweight(fromVersion: LocalSchema.self, toVersion: ScriptSchema.self)]
     }
 }
 
@@ -120,12 +133,14 @@ struct FilmFiles {
 @MainActor
 final class LocalStore {
     typealias Record = LocalSchema.LocalFilm
+    typealias History = ScriptSchema.ScriptHistory
     private let container: ModelContainer
     let files: FilmFiles
     private(set) var film: Film
     private(set) var generation: Int
     private(set) var pending: Bool
     private(set) var hasPrevious: Bool
+    private(set) var hasScriptHistory = false
 
     nonisolated static var defaultRoot: URL {
         URL.applicationSupportDirectory.appending(path: "com.saketmanolkar.slate", directoryHint: .isDirectory)
@@ -135,7 +150,7 @@ final class LocalStore {
         let directory = root.appendingPathComponent("Files", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         files = FilmFiles(directory: directory)
-        let schema = Schema(versionedSchema: LocalSchema.self)
+        let schema = Schema(versionedSchema: ScriptSchema.self)
         let config = ModelConfiguration(schema: schema, url: root.appendingPathComponent("Slate.store"),
                                         cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, migrationPlan: LocalMigration.self, configurations: [config])
@@ -156,13 +171,44 @@ final class LocalStore {
         generation = record.generation
         pending = record.pending
         hasPrevious = record.previous != nil
+        hasScriptHistory = try context.fetch(FetchDescriptor<History>()).first?.previous != nil
+    }
+
+    func installSeed(from directory: URL) throws {
+        guard film.screenplay == nil, !film.scenes.isEmpty,
+              try ModelContext(container).fetch(FetchDescriptor<History>()).isEmpty else { return }
+        let index = directory.appendingPathComponent("index.json")
+        guard FileManager.default.fileExists(atPath: index.path) else { return }
+        let seed = try JSONDecoder().decode(DaturaSeed.self, from: Data(contentsOf: index))
+        let candidate = try seed.prepare(film, in: directory, files: files)
+        try commit(candidate, change: .seed)
+    }
+
+    func apply(_ revision: Revision) throws {
+        guard revision.generation == generation, revision.original == film else { throw FilmError.stale }
+        guard revision.canApply else { throw DraftError.mapping }
+        for file in film.files { _ = try files.read(file) }
+        let source = try files.store(revision.draft.bytes, kind: .screenplay)
+        try commit(revision.applying(file: source), change: .script)
+    }
+
+    func undoScript(expectedGeneration: Int) throws {
+        guard expectedGeneration == generation else { throw FilmError.stale }
+        let context = ModelContext(container)
+        guard let previous = try context.fetch(FetchDescriptor<History>()).first?.previous else {
+            throw FilmError.damaged
+        }
+        let candidate = try FilmPayload.decode(previous)
+        guard candidate.id == film.id else { throw FilmError.stale }
+        for file in candidate.files + film.files { _ = try files.read(file) }
+        try commit(candidate, change: .script)
     }
 
     func save(_ candidate: Film) throws {
         guard candidate != film else { return }
         let known = Set(film.files)
         for file in candidate.files where !known.contains(file) { _ = try files.read(file) }
-        try commit(candidate, replacing: false)
+        try commit(candidate, change: .edit)
     }
 
     func exportBackup(draft: Film? = nil) throws -> Data {
@@ -182,7 +228,7 @@ final class LocalStore {
             guard let bytes = backup.attachments[file.sha256] else { throw FilmError.invalidFile }
             try files.materialize(bytes, as: file)
         }
-        try commit(candidate, replacing: true)
+        try commit(candidate, change: .backup)
     }
 
     func undoRestore(expectedGeneration: Int) throws {
@@ -193,16 +239,27 @@ final class LocalStore {
         }
         let candidate = try FilmPayload.decode(previous)
         for file in candidate.files { _ = try files.read(file) }
-        try commit(candidate, replacing: true)
+        try commit(candidate, change: .backup)
     }
 
-    private func commit(_ candidate: Film, replacing: Bool) throws {
+    private enum Change { case seed, edit, backup, script }
+
+    private func commit(_ candidate: Film, change: Change) throws {
         let payload = try FilmPayload.encode(candidate)
         let context = ModelContext(container)
         context.autosaveEnabled = false
         guard let record = try context.fetch(FetchDescriptor<Record>()).first,
               record.generation == generation else { throw FilmError.stale }
-        if replacing { record.previous = record.payload }
+        let existing = try context.fetch(FetchDescriptor<History>()).first
+        let history = existing ?? History()
+        if change != .edit && existing == nil { context.insert(history) }
+        switch change {
+        case .backup:
+            record.previous = record.payload
+            if candidate.id != film.id { history.previous = nil }
+        case .script: history.previous = record.payload
+        case .seed, .edit: break
+        }
         record.payload = payload
         record.generation += 1
         record.pending = true
@@ -210,6 +267,7 @@ final class LocalStore {
         film = candidate
         generation = record.generation
         pending = true
+        hasScriptHistory = history.previous != nil
         hasPrevious = record.previous != nil
     }
 }

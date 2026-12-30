@@ -4,7 +4,9 @@
 
 **Phase 2 complete.** SwiftData stores the local film. Both apps expose the same two editable note fields per scene. Cross-process autosave, migration, file integrity, backup restore and rollback passed in temporary Mac stores. See [Phase 2 verification](../README.md#phase-2-verification--29-december-2026).
 
-**Next up is Phase 3, DATURA integration.** Reconcile the imported scenes with the existing IDs and notes. Keep the current 11-scene index intact until the import succeeds. Production and resource editing screens remain in the platform phases. Sync remains in Phase 6.
+**Phase 3 complete.** The personal builds load the screenplay, breakdowns, PDF and shared resources. Migration retained existing scene IDs and notes on Mac and the iPhone 17 simulator. Automated draft revision and recovery tests passed in temporary stores. See [Phase 3 verification](../README.md#phase-3-verification--30-december-2026).
+
+**Next up is Phase 4, iPhone.** Complete the offline Scene 04 workflow, including editing breakdowns and resources, logging takes, selecting favourites, wrapping and reopening. Check the native file pickers on a test copy and verify installation on the filmmaker’s iPhone 13. Sync remains in Phase 6.
 
 ## Mac review
 

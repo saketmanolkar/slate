@@ -18,7 +18,7 @@ Use a free Apple account for personal development. Plan for periodic iPhone repr
 
 Keep platform views independent of the remote schema. Write to the local store first. Test the snapshot format with local files before connecting a service. The Mac and iPhone targets compile the same shared Swift sources.
 
-## Local storage in Phase 2
+## Local storage
 
 Slate stores a single ordered film as versioned JSON in one SwiftData record. This makes a film replacement and its rollback copy one database save. A record with zero scenes is a valid film. Initialisation runs only when the record is absent. A read failure shows an error and leaves the existing store alone.
 
@@ -28,20 +28,20 @@ The Files directory in Application Support holds immutable content named by its 
 
 This approach suits a small film. Full-film saves and in-memory backup encoding should be profiled with the imported screenplay and scouting photos before relying on large projects.
 
-## Initial data
+## Private initial data
 
-The development inputs are the working .fadein file in the separate Documents/Datura folder and DATURA PRE PROD.pdf in the filmmaker's Downloads folder. Avoid absolute runtime paths. Prepare private app-owned copies for testing and extract the existing breakdown and resource data once. The app should never require access to the Mac's Downloads folder on iPhone.
+[The preparation tool](../Tools/prepare_datura.py) uses PDFKit to read the reviewed 15-page DATURA layout. It writes the category rows, resource links and hashes of both files to a private index. Xcode copies the Seed folder into both apps. Devices read these bundled copies without access to the originals. See [private setup](../README.md#private-setup-on-a-fresh-checkout).
 
-Use a durable initialisation marker. A blank list after deliberate deletion must stay blank. A restored installation should be able to pull an existing remote snapshot without publishing fresh seed data. Keep original PDFs separate from editable breakdown records.
+SwiftData schema 3 adds a separate screenplay history record. Its presence prevents a second automatic import, including after a backup restore. An empty project stays empty. The first import checks the template, heading order and file digests. It adds links to existing scene IDs and retains their notes and production records. The breakdown text and PDF are independent.
 
 ## Screenplay pipeline
 
-1. Copy the selected file to staging. The inspected sample is a ZIP with document.xml and 11 Scene Heading paragraphs. Validate the archive and XML structure, limit extraction size and reject unsafe or unsupported input without changing the current film.
-2. Read ordered paragraph styles and text, including action, character, dialogue, parenthetical and transition. Preserve the original file. Build an index from each mapped scene ID to its heading in the full reader. Exact Fade In pagination is outside scope.
-3. Compare the candidate against the last imported source. Use heading, content and neighbours as evidence. Scenes 03 and 05 share a heading, as do 08 and 09. The sample lacks permanent IDs on its scene headings. Never match solely on heading, number or filename.
-4. Show new, moved, edited, removed and uncertain scenes. Require a mapping choice for ambiguous, split or merged scenes. Protect manually added scenes and labels. Cancel leaves the old film unchanged.
-5. Before applying, preserve one previous screenplay and associated project snapshot. Stage and validate new links. Apply as one recoverable change, archiving removed work. Mark local changes pending. Restore the prior state if any step fails.
+1. [FadeIn.swift](../Shared/FadeIn.swift) reads the selected file into memory, up to 16 MiB. It checks ZIP bounds, names and the checksum for a single stored or deflated document.xml up to 8 MiB. XMLParser reads styled body paragraphs with external resolution disabled. The original archive is retained.
+2. The read-only SwiftUI reader lays out paragraphs for the current screen. Scene IDs point to distinct heading paragraphs. Exact Fade In pagination is outside scope. An unlinked scene directs the user to the full screenplay in Resources.
+3. [Revision.swift](../Shared/Revision.swift) preselects only a unique exact heading and styled body match with nonblank content. Repeated headings occur in DATURA. Similar headings, shared lines and adjacent matches rank suggestions. The user resolves uncertain matches and additions, with at most one new heading per existing scene.
+4. Apply preserves matched scene IDs, notes, shot labels, takes and links. Screenplay position determines default scene numbers. New scenes use the heading as an initial name. Omitted scenes retain their work in the archive. Unlinked manual scenes survive an update to an existing screenplay.
+5. A stale review fails before replacement. The app stores the file, validates the candidate and saves it with one previous whole-film payload. Revert exchanges those versions. This history is local and separate from backup restore history. Restoring a different film clears screenplay history.
 
 ## Open decisions
 
-The initial targets are macOS 14 and iOS 17. Evaluate a compatible archive reader, and decide how manually added scenes without script anchors appear. Prototype the match review before fixing thresholds. Select sign-in and backup retention before remote integration. See [Development roadmap](DevelopmentRoadmap.md).
+The initial targets are macOS 14 and iOS 17. Refine manual scene labels and keyboard navigation during platform work. Select sign-in and backup retention before remote integration. See [Development roadmap](DevelopmentRoadmap.md).
