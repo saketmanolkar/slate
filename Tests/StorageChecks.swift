@@ -41,6 +41,7 @@ struct StorageChecks {
         }
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temp) }
+        try runShoot(at: temp.appendingPathComponent("Rehearsal"))
         for action in ["write", "read"] {
             let child = Process()
             child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
@@ -207,5 +208,64 @@ struct StorageChecks {
         let context = ModelContext(container)
         context.insert(BaselineSchema.LocalFilm(payload: try FilmPayload.encode(film)))
         try context.save()
+    }
+
+    @MainActor static func runShoot(at root: URL) throws {
+        let session = FilmSession(root: root)
+        let scene = session.scenes[3].id
+        let other = session.scenes[6].id
+        let prop = Prop(name: "Test bag", quantity: 1)
+        let reference = BreakdownValue.prop(prop.id)
+        var place = Location(name: "Test street")
+        let image = try session.stage(Data("synthetic image".utf8), kind: .photo)
+        place.photoIDs = [image.id]
+        let shot = Shot(number: session.scenes[3].suggestedShotNumber)
+        try session.edit { film in
+            try film.saveProp(prop, links: [scene, other])
+            film.files.append(image)
+            try film.saveLocation(place, links: [scene, other])
+            try film.scenes.update(scene) { scene in
+                try scene.saveCategory(BreakdownCategory(label: "Sound", kind: .plain,
+                    items: [BreakdownItem(value: .text("Room tone"))]))
+                try scene.saveShot(shot)
+            }
+        }
+        let before = session.generation
+        try rejects { try session.edit { try $0.saveProp(Prop(name: " TEST BAG "), links: []) } }
+        try rejects { try session.edit { try $0.scenes[3].saveShot(Shot(number: "04a")) } }
+        try rejects { try session.edit { try $0.scenes[3].saveCategory(BreakdownCategory(label: "Sound", kind: .plain)) } }
+        precondition(session.generation == before && session.scenes[3].shots.count == 1)
+        try session.edit { try $0.scenes[3].saveTake(Take(number: 1), shotID: shot.id) }
+        let second = Take(number: 2, favourite: true, notes: "Hold", filename: "clip.mov")
+        try session.edit { film in
+            try film.scenes[3].saveTake(second, shotID: shot.id)
+            film.scenes[3].shots[0].status = .complete
+            film.scenes[3].wrapped = true
+        }
+        try rejects { try session.edit { try $0.scenes[3].saveTake(Take(number: 3), shotID: shot.id) } }
+        try rejects { try session.edit { try $0.scenes[3].saveShot(Shot(number: "04B")) } }
+        let reopened = FilmSession(root: root)
+        let saved = reopened.scenes[3]
+        precondition(saved.wrapped && saved.remainingShots.isEmpty && saved.shots[0].takes.count == 2)
+        precondition(saved.favouriteGroups.first?.takes == [second])
+        let photo = try reopened.photo(image.id)
+        precondition(photo == Data("synthetic image".utf8))
+        try reopened.edit { film in
+            film.scenes[3].wrapped = false
+            film.scenes[3].shots[0].status = .reshoot
+            try film.setLink(reference, sceneID: scene, linked: false)
+            try film.setLink(reference, sceneID: other, linked: true)
+            try film.saveScene(FilmScene(number: "04A", name: "New", setting: "Studio"))
+        }
+        precondition(reopened.scenes[4].number == "04A" && reopened.scenes[3].remainingShots.count == 1)
+        precondition(reopened.film?.scenes(linkedTo: reference).map(\.id) == [other])
+        let copy = try JSONDecoder().decode(FilmBackup.self, from: reopened.backup()).unpack()
+        precondition(copy == reopened.film)
+        try reopened.edit { film in
+            try film.deleteResource(.location(place.id), confirmed: true)
+            film.discardUnusedReferences()
+        }
+        precondition(reopened.film?.files.isEmpty == true)
+        print("Passed offline shot, take, wrap, favourites, reopen, reshoot, links, photo backup and validation.")
     }
 }

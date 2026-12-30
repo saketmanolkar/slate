@@ -79,8 +79,8 @@ struct Shot: Codable, Equatable, Identifiable {
     var takes: [Take] = []
 
     @discardableResult
-    mutating func logTake() -> UUID {
-        let take = Take(number: nextTakeNumber)
+    mutating func logTake(id: UUID = UUID(), favourite: Bool = false, notes: String = "", filename: String = "") -> UUID {
+        let take = Take(id: id, number: nextTakeNumber, favourite: favourite, notes: notes, filename: filename)
         nextTakeNumber += 1
         takes.append(take)
         return take.id

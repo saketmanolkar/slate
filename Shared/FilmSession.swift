@@ -55,6 +55,25 @@ final class FilmSession: ObservableObject {
         }
     }
 
+    // A sheet stays open with its draft if validation or persistence fails.
+    func edit(_ change: (inout Film) throws -> Void) throws {
+        guard let store, var candidate = film, failure == nil else { throw FilmError.stale }
+        try change(&candidate)
+        try store.save(candidate)
+        film = store.film
+    }
+
+    func stage(_ bytes: Data, kind: FilmFile.Kind) throws -> FilmFile {
+        guard let store, failure == nil else { throw FilmError.stale }
+        return try store.files.store(bytes, kind: kind)
+    }
+
+    func photo(_ id: UUID, staged: FilmFile? = nil) throws -> Data {
+        guard let store, let file = staged ?? film?.files.first(where: { $0.id == id }), file.id == id, file.kind == .photo
+        else { throw FilmError.invalidFile }
+        return try store.files.read(file)
+    }
+
     var hasScriptHistory: Bool { store?.hasScriptHistory == true }
 
     func apply(_ revision: Revision) throws {

@@ -121,7 +121,7 @@ struct FilmResources: View {
     }
 }
 
-private struct PDFReader {
+struct PDFReader {
     let document: PDFDocument
     func makeReader() -> PDFView {
         let reader = PDFView()

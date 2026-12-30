@@ -4,6 +4,17 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		00000000000000000000004E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneResources.swift; sourceTree = "<group>"; };
+		00000000000000000000004F = {isa = PBXBuildFile; fileRef = 00000000000000000000004E; };
+		00000000000000000000004B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBreakdown.swift; sourceTree = "<group>"; };
+		00000000000000000000004C = {isa = PBXBuildFile; fileRef = 00000000000000000000004B; };
+		000000000000000000000048 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneProduction.swift; sourceTree = "<group>"; };
+		000000000000000000000049 = {isa = PBXBuildFile; fileRef = 000000000000000000000048; };
+		000000000000000000000045 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneEditor.swift; sourceTree = "<group>"; };
+		000000000000000000000046 = {isa = PBXBuildFile; fileRef = 000000000000000000000045; };
+		000000000000000000000042 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmEditing.swift; sourceTree = "<group>"; };
+		000000000000000000000043 = {isa = PBXBuildFile; fileRef = 000000000000000000000042; };
+		000000000000000000000044 = {isa = PBXBuildFile; fileRef = 000000000000000000000042; };
 		000000000000000000000033 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -152,6 +163,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000001,
+				000000000000000000000042,
 				000000000000000000000002,
 				000000000000000000000003,
 				000000000000000000000030,
@@ -251,6 +263,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				00000000000000000000000B,
+				000000000000000000000043,
 				00000000000000000000000C,
 				00000000000000000000000D,
 				000000000000000000000031,
@@ -302,6 +315,10 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000013,
+				00000000000000000000004E,
+				00000000000000000000004B,
+				000000000000000000000048,
+				000000000000000000000045,
 			);
 			path = iPhone;
 			sourceTree = "<group>";
@@ -383,6 +400,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000019,
+				00000000000000000000004F,
+				00000000000000000000004C,
+				000000000000000000000049,
+				000000000000000000000046,
+				000000000000000000000044,
 				00000000000000000000001A,
 				00000000000000000000001B,
 				000000000000000000000032,

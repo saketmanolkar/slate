@@ -1,11 +1,20 @@
 # Slate
 
-**Phase 3 is complete.** The personal builds include the DATURA screenplay, nine scene breakdowns and the pre-production PDF. Everything stays local. Production controls, resource editing and Supabase transfers are still ahead.
+**Phase 4 · iPhone.** The iPhone app supports the offline production workflow. The Mac build still has its Phase 3 interface. Both use the same film format. Each device keeps its own data until you transfer a backup. Supabase transfers are planned for Phase 6.
+
+## Work through a scene on iPhone
+
+1. Tap a scene to expand its four sections. Use **Edit scene** below the sections or **Add scene** at the bottom of the list. A manually added scene has no script link until matched in a screenplay review.
+2. In **Pre-production**, open a category to edit individual items. The PDF’s free-form instructions stay together. Use **Add or link prop** or **Link prop** to search existing inventory or create a shared record. Locations work the same way. The minus button unlinks one use. Deleting a shared resource removes it from every linked scene after confirmation.
+3. In **Production**, add a shot, save its suggested number or edit it, then open the shot. Tap **Add take → Log take** after each recording. Filename and notes are optional. Tap the star on a take to change the favourite, or tap the row to edit the details.
+4. Mark shots **Complete** or **Reshoot**. Return to Production to check totals. **Wrap scene** lists any outstanding shots before confirmation. Reopen to resume logging.
+5. In **Post-production**, check favourite takes by shot and open **Edit Notes**. Pre-production opens the same two note fields.
+6. In **Resources**, edit inventory, location scouting details, photos and casting. Under Documents, add a PDF, tap its name to read it or use the ellipsis to rename or delete the local copy.
 
 ## Explore DATURA
 
 1. Open **Scene 04 → Script** to jump to Apartment Search. Scroll in either direction to read the rest of the screenplay.
-2. Open **Pre-production → Scene breakdown** for categories, props and locations. The PDF supplies breakdowns for Scenes 03–11. Scene 02 has resource links only. Scene 01 starts empty. Notes are editable. The imported lists are read-only in this phase.
+2. Open **Pre-production → Scene breakdown** for categories, props and locations. The PDF supplies breakdowns for Scenes 03–11. Scene 02 has resource links only. Scene 01 starts empty. Notes are editable. On Mac the imported lists are read-only.
 3. In **Resources**, open **Documents** for the PDF or **Screenplay** for the full script. Prop Inventory and Locations list linked scenes. Casting & Crew includes unassigned roles.
 4. To revise the script, use **Update Screenplay** and choose a local `.fadein` file. Reusing a filename is fine. Review each match, compare text, link changed scenes to their previous entries and mark additions as **New scene**. Check **Will be archived** before confirming **Apply**. Cancel leaves the film intact.
 
@@ -19,8 +28,8 @@ Git ignores the source copies and generated index. **Personal builds bundle the 
 
 ## Try offline editing
 
-1. Open Scene 04 → Pre-production. Write in either of the two Edit Notes fields.
-2. Open Post-production for the same scene. Both sections show the same pair of notes. Other scenes have their own notes.
+1. Open Scene 04 → Pre-production. On iPhone, tap Edit Notes. Write in either of the two Edit Notes fields.
+2. Open Post-production for the same scene and return to Edit Notes. Both sections show the same pair of notes. Other scenes have their own notes.
 3. Quit and reopen Slate. Return to Scene 04 and verify the notes.
 4. From the toolbar’s **Backups** menu (…), choose **Export Backup**. Keep the JSON file private and outside the app and repository. A backup contains the film and any attached files in an unencrypted format.
 5. **Restore Backup** replaces the whole local film after confirmation. **Restore Previous Copy** switches back to the one copy saved just before the last restore. Export first if you need longer history. No data travels to Supabase.
@@ -39,10 +48,18 @@ xcodebuild -project Slate.xcodeproj -scheme Slate-iPhone -destination 'generic/p
 mkdir -p .build
 xcrun swiftc Shared/Workspace.swift Shared/Film.swift Tests/WorkspaceChecks.swift -o .build/xcode-checks
 .build/xcode-checks
-xcrun swiftc Shared/{Workspace,Film,LocalStore,FadeIn,Revision,FilmSession,SlateStyle,ScreenplayView,FilmResources}.swift Tests/StorageChecks.swift -o .build/storage-checks
+xcrun swiftc Shared/{Workspace,Film,FilmEditing,LocalStore,FadeIn,Revision,FilmSession,SlateStyle,ScreenplayView,FilmResources}.swift Tests/StorageChecks.swift -o .build/storage-checks
 .build/storage-checks
 python3 Tests/run_import_checks.py
 ```
+
+## Phase 4 verification · 30 December 2026
+
+Both Xcode schemes built. The shared navigation, storage and import checks passed. The temporary storage test exercised scene insertion, duplicate rejection, resource linking, attachment backup, a reshoot, wrap and reopen. It verified that take details and favourites survived reopening the store.
+
+On the iPhone 17 simulator running iOS 27.3, a separate rehearsal installation created shot 04A, logged two takes, starred the second, entered a test filename, marked the shot complete and wrapped Scene 04. Production showed two takes and no outstanding shots. Post-production showed just Take 2 under 04A with the correct filename. Removing the duffel link from Scene 04 preserved Scene 07’s link. Dark mode with extra-extra-extra-large text was checked on the favourite list. The normal installation retained both prop links and no rehearsal shots. The disposable app was removed and the original appearance and text size restored.
+
+Physical iPhone installation was deferred by choice. Full native PDF, photo, backup and draft picker round trips, extended keyboard handling, repeated app switching and VoiceOver remain manual checks.
 
 ## Phase 3 verification · 30 December 2026
 

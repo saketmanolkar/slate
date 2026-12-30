@@ -47,7 +47,8 @@ enum Stage: String, CaseIterable {
     }
 }
 
-enum Resource: String, CaseIterable {
+enum Resource: String, CaseIterable, Identifiable {
+    var id: Self { self }
     case screenplay = "Screenplay"
     case documents = "Documents"
     case props = "Prop Inventory"
