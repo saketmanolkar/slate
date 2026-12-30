@@ -52,6 +52,38 @@ private struct TransferReview: View {
     @State private var exporting = false
     @State private var creating = false
     @State private var restored = false
+    private enum Field { case email, password }
+    @FocusState private var focus: Field?
+
+    private var accountFields: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Email")
+            TextField("Email", text: $email, prompt: Text("you@example.com"))
+                .textContentType(.emailAddress)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .submitLabel(.next)
+                #endif
+                .focused($focus, equals: .email)
+                .onSubmit { focus = .password }
+            Text("Password").padding(.top, 6)
+            SecureField("Password", text: $password,
+                        prompt: Text(creating ? "Choose a password" : "Enter your password"))
+                .textContentType(creating ? .newPassword : .password)
+                .focused($focus, equals: .password)
+        }
+        .labelsHidden()
+        .textFieldStyle(.roundedBorder)
+        .controlSize(.large)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+        #if os(macOS)
+        .onAppear { focus = .email }
+        #endif
+        .onChange(of: creating) { _, _ in focus = email.isEmpty ? .email : .password }
+    }
 
     var body: some View {
         NavigationStack {
@@ -91,15 +123,7 @@ private struct TransferReview: View {
                     if !account.busy { Button("Retry Saved Sign-In") { openAccount() } }
                 } else if let project = CloudProject.bundled {
                     Section {
-                        TextField("Email", text: $email)
-                            .textContentType(.emailAddress)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            #endif
-                        SecureField("Password", text: $password)
-                            .textContentType(creating ? .newPassword : .password)
+                        accountFields
                         Button(creating ? "Create Account" : "Sign In") {
                             run {
                                 let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -118,7 +142,8 @@ private struct TransferReview: View {
                                 }
                             }
                         }
-                        .disabled(email.isEmpty || password.isEmpty)
+                        .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
+                        .buttonStyle(.borderedProminent)
                         Button(creating ? "I Have an Account" : "New to Slate?") {
                             creating.toggle()
                             password = ""
