@@ -1,5 +1,20 @@
 # Slate · Development roadmap
 
+## Resume here · 30 December 2026
+
+**Next is Phase 8, visual refinements and small additions.** Saket paused here for about a month. No changes for Phase 8 have been specified yet. Start by asking which screen or feature to tackle first. Work one change at a time, keep updates short and preserve the minimal native design on both platforms.
+
+- The last app commit at this handoff was `d70d2a4`. Both targets build. The shared account form has visible fields. Keychain persistence, renewal and independent sign-out passed on Mac and the iPhone 17 simulator.
+- Saket verified his Slate account, uploaded DATURA from Mac and synced revision 1 to the simulator. A pre-production test note from the simulator then appeared in Scene 01 on Mac. Treat both stores as live work. Check their current revisions and pending edits before replacing either. Keep test data separate.
+- Physical iPhone 13 installation, signing and renewal are still open. See [the device checklist](ShootRehearsal.md). The simulator is sufficient for the design work.
+- The first email verification succeeded despite a localhost redirect. Review the confirmation redirect and registration settings if revisiting Auth. Closing registration has not been verified.
+
+### If Supabase is paused on return
+
+Keep both local stores intact. Try **Resume project** in the [Slate dashboard](https://supabase.com/dashboard/project/tzwogzpncigxkopouvzd) first. See [Supabase's pause and recovery policy](https://supabase.com/docs/guides/platform/free-project-pausing). Local editing works offline. Upload sends the film and Sync replaces a local copy after confirmation.
+
+For a replacement backend, preserve a private portable export from each device with unique edits. Set up [the schema, private bucket and configuration](Synchronisation.md), then use a fresh isolated store and reauthenticate. Verify a restored export and its attachments before uploading to the new project. Slate binds its local transfer history to the original project and user, so changing the project URL alone will not migrate it. Keep the original installations until a clean download has been verified.
+
 **Phase 1 complete.** Both native apps built and launched. Scene 04 → Production and Resources were verified on macOS 27.3 and an iPhone 17 simulator running iOS 27.3. Shared navigation checks passed. See the [build commands and verification record](../README.md).
 
 **Phase 2 complete.** SwiftData stores the local film. Both apps expose the same two editable note fields per scene. Cross-process autosave, migration, file integrity, backup restore and rollback passed in temporary Mac stores. See [Phase 2 verification](../README.md#phase-2-verification--29-december-2026).
