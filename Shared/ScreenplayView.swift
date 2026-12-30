@@ -1,6 +1,21 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct LinkedScript: View {
+    let sceneID: UUID
+    @EnvironmentObject private var session: FilmSession
+
+    var body: some View {
+        if let script = session.film?.screenplay,
+           let anchor = session.scenes.first(where: { $0.id == sceneID })?.anchor {
+            ScriptReader(script: script, anchor: anchor)
+        } else {
+            ContentUnavailableView("No linked heading", systemImage: "doc.text",
+                                   description: Text("Open Screenplay in Resources to read or update the script."))
+        }
+    }
+}
+
 struct ScriptReader: View {
     let script: Screenplay
     let anchor: UUID?

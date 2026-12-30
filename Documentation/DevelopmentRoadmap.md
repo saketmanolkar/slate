@@ -8,11 +8,9 @@
 
 **Phase 4 implemented and rehearsed on the iPhone 17 simulator.** Scenes, breakdowns, resources, shots, takes, favourites and wrap controls are available on iPhone. The filmmaker chose simulator testing for this iteration. See [verification and outstanding checks](../README.md#phase-4-verification--30-december-2026). Physical device validation remains separate.
 
-**Next planned phase is Phase 5, Mac.** Bring the editing and production workflow to the Mac with native desktop navigation and keyboard support. Manual Upload and Sync remain in Phase 6.
+**Phase 5 implemented and rehearsed on Mac.** The desktop workspace supports editing, scene production and favourite review in wide and compact layouts. The keyboard and pointer rehearsal used a separate local film. See [Phase 5 verification](../README.md#phase-5-verification--30-december-2026) and [Mac shortcuts](../README.md#work-through-a-scene-on-mac).
 
-## Mac review
-
-Use Scene 04 as the walkthrough. Keep the scene list available while reading the script. Compare takes with filenames and notes visible, change a favourite and verify the Post-production list. Find the duffel bag through Resources. Review where Upload, Sync and Update Screenplay live. Decide how wide the sidebar should be and how keyboard navigation should work.
+**Next planned phase is Phase 6, Supabase.** Agree on sign-in, local recovery and handling conflicting edits before connecting manual Upload and Sync. Both apps currently work locally.
 
 ## Build sequence after design review
 
@@ -28,7 +26,6 @@ Use Scene 04 as the walkthrough. Keep the scene list available while reading the
 
 ## Decisions still needed
 
-- During Mac design, settle the window layout, shortcuts and behaviour for a manually added scene with no screenplay anchor.
 - Before physical iPhone testing, confirm the phone’s iOS version and record the signing and installation steps using the free Apple account.
 - Before sync work, confirm sign-in, storage limits, backup retention and how to recover divergent copies. Use test material before any live transfer.
 

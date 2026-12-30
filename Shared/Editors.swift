@@ -23,6 +23,21 @@ struct EditForm<Fields: View>: View {
                     }
                 }
             }
+            #if os(macOS)
+            .formStyle(.grouped)
+            .safeAreaInset(edge: .top) {
+                Text(title).font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20).padding(.top, 16)
+            }
+            .safeAreaInset(edge: .bottom) {
+                HStack {
+                    Spacer()
+                    Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                    Button(action) { perform(save) }.keyboardShortcut(.defaultAction).disabled(disabled)
+                }.padding(16).background(.bar)
+            }
+            .frame(minWidth: 420, idealWidth: 480, minHeight: 350, idealHeight: 480)
+            #else
             .scrollContentBackground(.hidden)
             .background(SlateStyle(scheme).canvas)
             .navigationTitle(title)
@@ -36,6 +51,7 @@ struct EditForm<Fields: View>: View {
                     .padding(.horizontal, 20).padding(.bottom, 6)
                     .background(SlateStyle(scheme).canvas)
             }
+            #endif
             .alert("Delete this item?", isPresented: $confirming) {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) { if let remove { perform(remove) } }
@@ -71,11 +87,17 @@ struct FilmPage<Content: View>: View {
                 content()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            #if os(iOS)
             .padding(.horizontal, 22).padding(.vertical, 16)
+            #else
+            .padding(.bottom, 20)
+            #endif
         }
+        #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         .background(SlateStyle(scheme).canvas)
         .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 }
 
@@ -122,7 +144,11 @@ struct FilmAction: View {
         let style = SlateStyle(scheme)
         Button(action: perform) {
             Label(title, systemImage: icon).font(.body.weight(.semibold))
+                #if os(macOS)
+                .frame(minHeight: 32).padding(.horizontal, 16)
+                #else
                 .frame(maxWidth: .infinity, minHeight: 50).padding(.horizontal, 8)
+                #endif
                 .foregroundStyle(primary ? style.canvas : style.ink)
                 .background(primary ? style.ink : style.panel, in: Capsule())
                 .contentShape(Capsule())
@@ -134,6 +160,7 @@ struct FilmAction: View {
 
 struct SceneEditor: View {
     @State var scene: FilmScene
+    var onSaved: ((UUID) -> Void)?
     @EnvironmentObject private var session: FilmSession
     var body: some View {
         let existing = session.scenes.contains { $0.id == scene.id }
@@ -145,7 +172,10 @@ struct SceneEditor: View {
             Section("Setting") { TextField("Setting", text: $scene.setting, axis: .vertical) }
         }
     }
-    private func save() throws { try session.edit { try $0.saveScene(scene) } }
+    private func save() throws {
+        try session.edit { try $0.saveScene(scene) }
+        onSaved?(scene.id)
+    }
     private func delete() throws { try session.edit { $0.scenes.removeAll { $0.id == scene.id } } }
 }
 
@@ -160,12 +190,14 @@ struct EditNotes: View {
             field("Pre-production", \.preNotes)
             field("Post-production", \.postNotes)
         }
+        #if os(iOS)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Done") { typing = false }
             }
         }
+        #endif
     }
 
     private func field(_ name: String, _ field: WritableKeyPath<FilmScene, String>) -> some View {
@@ -182,9 +214,23 @@ struct EditNotes: View {
 
 struct NotesLink: View {
     let sceneID: UUID
+    @State private var showing = false
     var body: some View {
+        #if os(macOS)
+        Button("Edit Notes", systemImage: "square.and.pencil") { showing = true }
+            .controlSize(.large)
+            .keyboardShortcut("e", modifiers: [.command, .shift])
+            .sheet(isPresented: $showing) {
+                VStack(alignment: .trailing) {
+                    EditNotes(sceneID: sceneID)
+                    Button("Done") { showing = false }.keyboardShortcut(.cancelAction)
+                }
+                .padding(24).frame(minWidth: 490, idealWidth: 610, minHeight: 450, idealHeight: 580)
+            }
+        #else
         NavigationLink { EditNotes(sceneID: sceneID) } label: {
             FilmRow(title: "Edit Notes", icon: "square.and.pencil")
         }.buttonStyle(.plain)
+        #endif
     }
 }

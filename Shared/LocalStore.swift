@@ -143,7 +143,9 @@ final class LocalStore {
     private(set) var hasScriptHistory = false
 
     nonisolated static var defaultRoot: URL {
-        URL.applicationSupportDirectory.appending(path: "com.saketmanolkar.slate", directoryHint: .isDirectory)
+        // An alternate Mac build must never open the personal installation’s store.
+        let folder = Bundle.main.bundleIdentifier ?? "com.saketmanolkar.slate"
+        return URL.applicationSupportDirectory.appending(path: folder, directoryHint: .isDirectory)
     }
 
     init(root: URL = LocalStore.defaultRoot) throws {

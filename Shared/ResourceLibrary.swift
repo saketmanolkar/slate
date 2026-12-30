@@ -40,8 +40,15 @@ struct ResourceDraft: Identifiable {
     }
 }
 
-struct PhoneResources: View {
+struct ResourceLibrary: View {
     let resource: Resource
+    @Binding var documentRequest: UUID?
+
+    init(resource: Resource, documentRequest: Binding<UUID?> = .constant(nil)) {
+        self.resource = resource
+        _documentRequest = documentRequest
+    }
+
     @EnvironmentObject private var session: FilmSession
     @State private var editing: ResourceDraft?
     @State private var reading: FilmDocument?
@@ -67,6 +74,12 @@ struct PhoneResources: View {
                 rows(film)
             }
         }
+        .task(id: documentRequest) {
+            if resource == .documents, documentRequest != nil {
+                documentRequest = nil
+                importing = true
+            }
+        }
         .sheet(item: $editing) { ResourceEditor(draft: $0) }
         .sheet(item: $renaming) { DocumentEditor(document: $0) }
         .sheet(item: $reading) { item in
@@ -75,7 +88,12 @@ struct PhoneResources: View {
                     if let pdf = try? session.document(item) { PDFReader(document: pdf) }
                     else { ContentUnavailableView("Couldn’t open this PDF", systemImage: "doc") }
                 }
-                .navigationTitle(item.name).navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(item.name)
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #else
+                .frame(minWidth: 520, idealWidth: 700, minHeight: 450, idealHeight: 690)
+                #endif
                 .toolbar { Button("Done") { reading = nil } }
             }
         }
@@ -174,7 +192,11 @@ struct ResourceEditor: View {
     @State var draft: ResourceDraft
     var onSaved: (() -> Void)?
     @EnvironmentObject private var session: FilmSession
+    #if os(macOS)
+    @State private var choosingPhotos = false
+    #else
     @State private var selection: [PhotosPickerItem] = []
+    #endif
     @State private var pending: [FilmFile] = []
     @State private var loading = false
     @State private var error: String?
@@ -208,6 +230,21 @@ struct ResourceEditor: View {
                 }
             }
         }
+        #if os(macOS)
+        .fileImporter(isPresented: $choosingPhotos, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
+            do {
+                for url in try result.get() {
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    let bytes = try Data(contentsOf: url)
+                    guard NSImage(data: bytes) != nil else { throw EditError("Choose a readable image.") }
+                    let file = try session.stage(bytes, kind: .photo)
+                    pending.append(file)
+                    draft.location.photoIDs.append(file.id)
+                }
+            } catch { self.error = error.localizedDescription }
+        }
+        #else
         .onChange(of: selection) { _, items in
             guard !items.isEmpty else { return }
             loading = true
@@ -224,12 +261,17 @@ struct ResourceEditor: View {
                 } catch { self.error = error.localizedDescription }
             }
         }
+        #endif
         .editError($error)
     }
 
     @ViewBuilder private var propFields: some View {
         Section("Name") { TextField("Name", text: $draft.prop.name, axis: .vertical) }
-        Section("Quantity") { TextField("Unknown", text: $draft.quantity).keyboardType(.numberPad) }
+        Section("Quantity") { TextField("Unknown", text: $draft.quantity)
+            #if os(iOS)
+            .keyboardType(.numberPad)
+            #endif
+        }
         Picker("Status", selection: $draft.prop.status) {
             Text("Pending").tag(Prop.Status.pending)
             Text("Arranged").tag(Prop.Status.arranged)
@@ -243,7 +285,10 @@ struct ResourceEditor: View {
         Section("Actual location") { TextField("Street or address", text: $draft.location.address, axis: .vertical) }
         Section("Map link") {
             TextField("https://", text: $draft.location.mapLink)
-                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                #if os(iOS)
+                .keyboardType(.URL).textInputAutocapitalization(.never)
+                #endif
+                .autocorrectionDisabled()
             if let url = URL(string: draft.location.mapLink), ["https","http"].contains(url.scheme?.lowercased() ?? "") {
                 Link("Open map", destination: url)
             }
@@ -260,10 +305,14 @@ struct ResourceEditor: View {
                     draft.location.photoIDs.removeAll { $0 == id }
                 }
             }
+            #if os(macOS)
+            Button("Add photos…", systemImage: "photo.badge.plus") { choosingPhotos = true }
+            #else
             if loading { ProgressView() }
             PhotosPicker(selection: $selection, matching: .images) {
                 Label("Add photos", systemImage: "photo.badge.plus")
             }.disabled(loading)
+            #endif
         }
     }
 
@@ -306,18 +355,24 @@ private struct ReferencePhoto: View {
     let file: FilmFile?
     let remove: () -> Void
     @EnvironmentObject private var session: FilmSession
-    @State private var image: UIImage?
+    @State private var image: Image?
     @State private var confirming = false
     var body: some View {
         VStack {
             if let image {
-                Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("Location reference")
+                image.resizable().scaledToFit().accessibilityLabel("Location reference")
             } else { Text("Photo unavailable") }
             Button("Remove photo", role: .destructive) { confirming = true }
         }
         .task(id: id) {
             if let data = try? session.photo(id, staged: file) {
-                image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 900, height: 900))
+                #if os(macOS)
+                if let preview = NSImage(data: data) { image = Image(nsImage: preview) }
+                #else
+                if let preview = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 900, height: 900)) {
+                    image = Image(uiImage: preview)
+                }
+                #endif
             }
         }
         .alert("Remove this reference photo?", isPresented: $confirming) {

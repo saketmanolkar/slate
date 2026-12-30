@@ -5,12 +5,17 @@ struct SlateApp: App {
     @StateObject private var session = FilmSession()
 
     var body: some Scene {
+        #if os(macOS)
+        Window("Slate", id: "film") {
+            FilmRoot().environmentObject(session)
+        }
+        .defaultSize(width: 1100, height: 740)
+        .commands { FilmCommands() }
+        #else
         WindowGroup {
             FilmRoot()
                 .environmentObject(session)
         }
-        #if os(macOS)
-        .defaultSize(width: 1024, height: 720)
         #endif
     }
 }

@@ -1,6 +1,6 @@
 # Slate · Data models
 
-[Film.swift](../Shared/Film.swift) and [Workspace.swift](../Shared/Workspace.swift) define the shared value types for [version one](ProductRequirements.md). SwiftData stores one versioned film payload. Array positions express order, and UUIDs identify records across edits and exports. The stored next take number survives deletion of the last take. The iPhone views use [FilmEditing.swift](../Shared/FilmEditing.swift) and FilmSession to edit these records. Sheet saves validate a candidate film before publishing it. Scene notes autosave while typing. Removing an attachment reference leaves the immutable bytes available for rollback.
+[Film.swift](../Shared/Film.swift) and [Workspace.swift](../Shared/Workspace.swift) define the shared value types for [version one](ProductRequirements.md). SwiftData stores one versioned film payload. Array positions express order, and UUIDs identify records across edits and exports. The stored next take number survives deletion of the last take. The iPhone and Mac views use [FilmEditing.swift](../Shared/FilmEditing.swift) and FilmSession to edit these records. Sheet saves validate a candidate film before publishing it. Scene notes autosave while typing. Removing an attachment reference leaves the immutable bytes available for rollback.
 
 ## Identity and relationships
 

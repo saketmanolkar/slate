@@ -1,6 +1,28 @@
 # Slate
 
-**Phase 4 · iPhone.** The iPhone app supports the offline production workflow. The Mac build still has its Phase 3 interface. Both use the same film format. Each device keeps its own data until you transfer a backup. Supabase transfers are planned for Phase 6.
+**Phase 5 · Mac.** Both apps support the offline scene, production and resource workflow. Each device keeps its own film. A private backup transfers a complete copy. Supabase Upload and Sync are planned for Phase 6.
+
+## Work through a scene on Mac
+
+Select a scene in the sidebar and choose Script, Pre-production, Production or Post-production. The section stays selected when you move between scenes. Use the pencil to edit a scene and **Add scene** to create a manual one. An unlinked scene directs you to the full script under Resources.
+
+In Production, add a shot and log each take. Wide windows show shots and takes side by side. In a smaller window, choose the active shot from the menu above its takes. **Shot status** updates that shot and the scene totals. All takes remain visible. Click a take to edit its filename or notes. Click its star to add it to Post-production. Wrap lists outstanding shots before confirmation. Reopen to log more takes.
+
+Use the **Film** and **Shoot** menus for keyboard commands.
+
+| Action | Shortcut |
+| --- | --- |
+| Scenes or Resources | ⌘0 or ⌘5 |
+| Script, Pre-production, Production or Post-production | ⌘1 through ⌘4 |
+| Previous or next scene | ⌥⌘↑ or ⌥⌘↓ |
+| Add or edit a scene | ⇧⌘N or ⌘E |
+| Add or edit a shot | ⌥⌘N or ⌥⌘E |
+| Previous or next shot | ⌘[ or ⌘] |
+| Open a new take | ⌘Return |
+| Open Edit Notes in Pre-production or Post-production | ⇧⌘E |
+| Add a PDF | ⇧⌘O |
+
+Use Return to confirm a form and Escape to cancel. Edit Notes saves as you type. The Resources sidebar includes the active screenplay, documents, props, locations and casting. In Resources, choose **Screenplay → Update Screenplay** to review a new draft.
 
 ## Work through a scene on iPhone
 
@@ -14,7 +36,7 @@
 ## Explore DATURA
 
 1. Open **Scene 04 → Script** to jump to Apartment Search. Scroll in either direction to read the rest of the screenplay.
-2. Open **Pre-production → Scene breakdown** for categories, props and locations. The PDF supplies breakdowns for Scenes 03–11. Scene 02 has resource links only. Scene 01 starts empty. Notes are editable. On Mac the imported lists are read-only.
+2. Open **Pre-production → Scene breakdown** for categories, props and locations. The PDF supplies breakdowns for Scenes 03–11. Scene 02 has resource links only. Scene 01 starts empty. Both platforms support editing the imported lists and notes.
 3. In **Resources**, open **Documents** for the PDF or **Screenplay** for the full script. Prop Inventory and Locations list linked scenes. Casting & Crew includes unassigned roles.
 4. To revise the script, use **Update Screenplay** and choose a local `.fadein` file. Reusing a filename is fine. Review each match, compare text, link changed scenes to their previous entries and mark additions as **New scene**. Check **Will be archived** before confirming **Apply**. Cancel leaves the film intact.
 
@@ -28,7 +50,7 @@ Git ignores the source copies and generated index. **Personal builds bundle the 
 
 ## Try offline editing
 
-1. Open Scene 04 → Pre-production. On iPhone, tap Edit Notes. Write in either of the two Edit Notes fields.
+1. Open Scene 04 → Pre-production. Choose Edit Notes. Write in either of the two Edit Notes fields.
 2. Open Post-production for the same scene and return to Edit Notes. Both sections show the same pair of notes. Other scenes have their own notes.
 3. Quit and reopen Slate. Return to Scene 04 and verify the notes.
 4. From the toolbar’s **Backups** menu (…), choose **Export Backup**. Keep the JSON file private and outside the app and repository. A backup contains the film and any attached files in an unencrypted format.
@@ -52,6 +74,14 @@ xcrun swiftc Shared/{Workspace,Film,FilmEditing,LocalStore,FadeIn,Revision,FilmS
 .build/storage-checks
 python3 Tests/run_import_checks.py
 ```
+
+## Phase 5 verification · 30 December 2026
+
+The personal Mac app, Mac rehearsal app and iPhone simulator target built with Xcode. Navigation, storage, backup, import and migration checks passed. The iPhone build was compiled after moving the editors into Shared. This phase’s interactive work was on macOS.
+
+- In a separate rehearsal store at 1100 points, Scene 04 accepted a shot and two takes. The second was starred with a test filename and note. Flagging the shot for reshoot kept both takes visible and named the outstanding shot at wrap. After marking it complete and wrapping, only the favourite appeared in Post-production. Removing the duffel link from 04 preserved its use in 07. Reopening retained the takes and suggested 04B.
+- A temporary copy used an 810-point initial window width and a distinct window ID. On relaunch the saved shots, star, filename and note were present. Both the shot menu and keyboard commands switched shots. The third take went under 04B. A note entered through Post-production appeared in Pre-production. The Add Document command opened the PDF picker and cancelling preserved the film. The scene wrapped with three takes and no outstanding shots.
+- The personal store and both attachment digests passed integrity checks. The rehearsal data remained isolated. Native photo imports, bulk resource editing, VoiceOver and device-to-device transfers were outside this rehearsal.
 
 ## Phase 4 verification · 30 December 2026
 

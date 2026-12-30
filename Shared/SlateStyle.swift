@@ -74,15 +74,3 @@ struct SceneLabel: View {
         .accessibilityElement(children: .combine)
     }
 }
-
-struct FoundationNotice: View {
-    let title: String
-    let symbol: String
-    var detail: String = ""
-
-    var body: some View {
-        ContentUnavailableView(title, systemImage: symbol,
-            description: Text([detail, "Coming in a later phase"]
-                .filter { !$0.isEmpty }.joined(separator: "\n")))
-    }
-}

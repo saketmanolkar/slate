@@ -52,9 +52,9 @@ struct PhoneWorkspace: View {
                         Divider()
                         NavigationLink {
                             if item == .screenplay {
-                                FilmResources(resource: item)
+                                ScreenplayPage()
                             } else {
-                                PhoneResources(resource: item)
+                                ResourceLibrary(resource: item)
                             }
                         } label: {
                             HStack(spacing: 14) {
@@ -121,10 +121,10 @@ struct PhoneWorkspace: View {
     @ViewBuilder
     private func destination(_ id: UUID, _ stage: Stage) -> some View {
         switch stage {
-        case .script: SceneSection(sceneID: id, stage: .script)
-        case .pre: PhoneBreakdown(sceneID: id)
+        case .script: LinkedScript(sceneID: id)
+        case .pre: SceneBreakdown(sceneID: id)
         case .shoot: PhoneProduction(sceneID: id)
-        case .post: PhonePost(sceneID: id)
+        case .post: FavouriteTakes(sceneID: id)
         }
     }
 }

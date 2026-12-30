@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct PhoneBreakdown: View {
+struct SceneBreakdown: View {
     let sceneID: UUID
     @EnvironmentObject private var session: FilmSession
     @State private var expanded: UUID?
@@ -39,6 +39,9 @@ struct PhoneBreakdown: View {
                     FilmAction(title: "Link location") { linking = .locations }
                 }
             }
+            #if os(macOS)
+            .buttonStyle(.plain)
+            #endif
             .sheet(item: $category) { value in
                 CategoryEditor(sceneID: sceneID, category: value,
                                existing: scene.categories.contains { $0.id == value.id })
@@ -133,7 +136,10 @@ private struct CategoryEditor: View {
                  deletion: "Remove this category and all of its items from the scene? Shared resources stay available.",
                  remove: existing ? delete : nil, save: save) {
             Section("Category") { TextField("Name", text: $category.label) }
-        }.presentationDetents([.medium, .large])
+        }
+        #if os(iOS)
+        .presentationDetents([.medium, .large])
+        #endif
     }
     private func save() throws {
         try session.edit { try $0.scenes.update(sceneID) { try $0.saveCategory(category) } }
@@ -195,9 +201,19 @@ private struct LinkResource: View {
                     }
                 }
             }
+            #if os(macOS)
+            .safeAreaInset(edge: .top) {
+                TextField("Search", text: $search).textFieldStyle(.roundedBorder).padding(12)
+            }
+            #else
             .searchable(text: $search)
+            #endif
             .navigationTitle(kind == .props ? "Link prop" : "Link location")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #else
+            .frame(minWidth: 420, minHeight: 380)
+            #endif
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .sheet(item: $newItem) { draft in
                 ResourceEditor(draft: draft, onSaved: { dismiss() })

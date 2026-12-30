@@ -22,11 +22,15 @@ Keep platform views independent of the remote schema. Write to the local store f
 
 Slate stores a single ordered film as versioned JSON in one SwiftData record. This makes a film replacement and its rollback copy one database save. A record with zero scenes is a valid film. Initialisation runs only when the record is absent. A read failure shows an error and leaves the existing store alone.
 
-The app shares a draft across its windows. Each note change validates and saves the structured film synchronously. A local generation check catches stale copies. The generation, pending flag, base revision and previous film stay on the device. The schema migration test uses a synthetic baseline because Phase 1 had no persistent store. The payload version is independent of the SwiftData schema.
+The Mac app uses one film window. The app owns one session for the local film. Each note change validates and saves the structured film synchronously. A local generation check catches stale copies. The generation, pending flag, base revision and previous film stay on the device. The schema migration test uses a synthetic baseline because Phase 1 had no persistent store. The payload version is independent of the SwiftData schema.
 
 The Files directory in Application Support holds immutable content named by its SHA-256 digest. Only a file ID, kind, size and digest travel in the film. Local JSON backups also include file bytes keyed by digest. Restore validates the payload, links and bytes, stages files and checks the edit generation before saving. A failed restore may leave unused files. Keep them until a cleanup policy accounts for every retained copy.
 
 This approach suits a small film. Full-film saves and in-memory backup encoding should be profiled with the imported screenplay and scouting photos before relying on large projects.
+
+## Shared editing
+
+Both targets use the same scene and resource forms, shot and take editors, favourite queries and validation. The Mac workspace owns desktop selection and commands. The phone keeps its navigation stacks and bottom actions. A single film window on Mac avoids two sheets editing the same record. The app uses its bundle identifier as the Application Support subfolder. The personal identifier remains com.saketmanolkar.slate. A rehearsal build uses a separate identifier to isolate test records.
 
 ## Private initial data
 
@@ -44,4 +48,4 @@ SwiftData schema 3 adds a separate screenplay history record. Its presence preve
 
 ## Open decisions
 
-The initial targets are macOS 14 and iOS 17. Refine manual scene labels and keyboard navigation during platform work. Select sign-in and backup retention before remote integration. See [Development roadmap](DevelopmentRoadmap.md).
+The initial targets are macOS 14 and iOS 17. Select sign-in and backup retention before remote integration. See [Development roadmap](DevelopmentRoadmap.md).

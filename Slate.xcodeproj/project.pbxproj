@@ -4,13 +4,23 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
-		00000000000000000000004E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneResources.swift; sourceTree = "<group>"; };
+		00000000000000000000005A = {isa = PBXBuildFile; fileRef = 000000000000000000000059; };
+		000000000000000000000059 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmCommands.swift; sourceTree = "<group>"; };
+		000000000000000000000057 = {isa = PBXBuildFile; fileRef = 000000000000000000000056; };
+		000000000000000000000056 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacProduction.swift; sourceTree = "<group>"; };
+		000000000000000000000055 = {isa = PBXBuildFile; fileRef = 000000000000000000000053; };
+		000000000000000000000054 = {isa = PBXBuildFile; fileRef = 000000000000000000000053; };
+		000000000000000000000053 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShootEditors.swift; sourceTree = "<group>"; };
+		000000000000000000000052 = {isa = PBXBuildFile; fileRef = 00000000000000000000004E; };
+		000000000000000000000051 = {isa = PBXBuildFile; fileRef = 00000000000000000000004B; };
+		000000000000000000000050 = {isa = PBXBuildFile; fileRef = 000000000000000000000045; };
+		00000000000000000000004E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceLibrary.swift; sourceTree = "<group>"; };
 		00000000000000000000004F = {isa = PBXBuildFile; fileRef = 00000000000000000000004E; };
-		00000000000000000000004B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneBreakdown.swift; sourceTree = "<group>"; };
+		00000000000000000000004B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneBreakdown.swift; sourceTree = "<group>"; };
 		00000000000000000000004C = {isa = PBXBuildFile; fileRef = 00000000000000000000004B; };
 		000000000000000000000048 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneProduction.swift; sourceTree = "<group>"; };
 		000000000000000000000049 = {isa = PBXBuildFile; fileRef = 000000000000000000000048; };
-		000000000000000000000045 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneEditor.swift; sourceTree = "<group>"; };
+		000000000000000000000045 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editors.swift; sourceTree = "<group>"; };
 		000000000000000000000046 = {isa = PBXBuildFile; fileRef = 000000000000000000000045; };
 		000000000000000000000042 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmEditing.swift; sourceTree = "<group>"; };
 		000000000000000000000043 = {isa = PBXBuildFile; fileRef = 000000000000000000000042; };
@@ -163,6 +173,10 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000001,
+				000000000000000000000053,
+				00000000000000000000004E,
+				00000000000000000000004B,
+				000000000000000000000045,
 				000000000000000000000042,
 				000000000000000000000002,
 				000000000000000000000003,
@@ -188,6 +202,8 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000005,
+				000000000000000000000059,
+				000000000000000000000056,
 			);
 			path = Mac;
 			sourceTree = "<group>";
@@ -263,6 +279,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				00000000000000000000000B,
+				00000000000000000000005A,
+				000000000000000000000057,
+				000000000000000000000054,
+				000000000000000000000052,
+				000000000000000000000051,
+				000000000000000000000050,
 				000000000000000000000043,
 				00000000000000000000000C,
 				00000000000000000000000D,
@@ -315,10 +337,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000013,
-				00000000000000000000004E,
-				00000000000000000000004B,
 				000000000000000000000048,
-				000000000000000000000045,
 			);
 			path = iPhone;
 			sourceTree = "<group>";
@@ -400,6 +419,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000019,
+				000000000000000000000055,
 				00000000000000000000004F,
 				00000000000000000000004C,
 				000000000000000000000049,

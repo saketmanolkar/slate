@@ -24,9 +24,11 @@ Use a heavy, tightly spaced uppercase film title, light tabular scene numbers, m
 - Use large tap targets, with 44 points as the starting minimum. Keep Add Take and favourite controls usable one-handed. Make filename and notes optional.
 - Use sheets for focused editing and confirmations. Preserve entered text on validation failure. Support larger text, VoiceOver, reduced motion and both appearances.
 
-## Approved Mac direction
+## Mac
 
-Keep the same hierarchy with a resizable navigation area and a persistent detail pane. Test whether the expanded scene list stays useful while reading a screenplay, comparing takes or typing notes. Provide keyboard access, visible focus, contextual actions and standard file selection. Decide on shortcuts, window behaviour and panel widths after the prototype review.
+Slate opens one resizable film window at 1100 × 740 points by default. Its sidebar starts at 256 points and can resize between 224 and 320 points. The selected scene, stage and shot stay available on a round trip to Resources. See [Mac shortcuts](../README.md#work-through-a-scene-on-mac).
+
+Production uses two columns when the content area has at least 610 points. The selected shot has a narrow orange marker. At smaller widths a shot menu leaves room for the takes. The Shot status selector updates the active shot. Stars change the list in Post-production. Use the same two autosaving note fields in Pre-production and Post-production.
 
 ## States to show
 
@@ -39,4 +41,4 @@ Keep the same hierarchy with a resizable navigation area and a persistent detail
 | Conflicting copies | Identify the newer server revision and offer a way to preserve both copies. |
 | Unclear screenplay match | Show the old and new headings with nearby dialogue or action for comparison. |
 
-The iPhone prototype established the visual direction. Its sample shots, revision preview and simulated transfers are examples. The final app icon and macOS layout remain open. See [Product requirements](ProductRequirements.md).
+The iPhone prototype established the visual direction. Its sample shots, revision preview and simulated transfers are examples. The final app icon remains open. See [Product requirements](ProductRequirements.md).
