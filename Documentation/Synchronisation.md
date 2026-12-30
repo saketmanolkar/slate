@@ -14,7 +14,17 @@
 
 Only uploaded work can be recovered from the server. The latest snapshot alone cannot recover an earlier version after accidental replacement.
 
-## Proposed transfer contract
+## Project setup
+
+The personal builds use the free Slate project in Mumbai. For a separate environment, apply the two SQL files in supabase/migrations in order to a clean Supabase project. Keep only the public schema exposed to the Data API. Enable email and password login and require email confirmation. Create Seed/Private/Cloud.json with the project reference and a [publishable key](https://supabase.com/docs/guides/api/api-keys). Both targets bundle that ignored file on rebuild. Never put a secret key, database password or user password here.
+
+```json
+{"ref":"your-project-ref","publishableKey":"sb_publishable_…"}
+```
+
+Create the Slate account once on the Mac. Email signup is enabled for first use. For this personal project, turn off new signups in Supabase Auth once your account works on both devices. Each account has an isolated film. The app keeps the login in memory and binds its local transfer history to the project and account. Signing out leaves the local film available offline.
+
+## Transfer contract
 
 One owner-scoped film record holds a monotonically increasing revision, schema version, snapshot ID, timestamp, originating device label and complete structured JSON payload. A manifest references private immutable files for the screenplay, PDFs and location photos. Reuse unchanged objects. Exclude footage, credentials, absolute paths and device-only state. The revision protects transfers and is independent of screenplay drafts.
 
@@ -30,18 +40,20 @@ One owner-scoped film record holds a monotonically increasing revision, schema v
 
 1. Check the remote revision and local pending state. If unchanged, report that no download is needed and retain local edits.
 2. For divergent copies, stop and offer to preserve local work before any replacement. Download the candidate and its referenced files to separate storage.
-3. Check schema support, file completeness, integrity, links and available space. Recheck whether local edits arrived during download. Cancel or retry on failure.
+3. Check schema support, file completeness, integrity and links. Abort on file or database write failures, including insufficient disk space. Recheck whether local edits arrived during download. Cancel or retry on failure.
 4. Save a recoverable local backup, then switch to the validated dataset and files together. Keep the prior version usable after an interruption. Advance the base revision only after successful replacement.
 
 ### When both devices changed
 
-A revision mismatch detects a conflict. It cannot merge changes. Proposed version-one recovery is to preserve a separate export of local changes as a complete copy, show the remote and local timestamps, then let the filmmaker explicitly choose to sync and reapply the few differing edits manually. Keep Cancel available. Confirm the recovery UI before implementation.
+A revision mismatch detects a conflict. It cannot merge changes. Upload stops when the server is ahead. Sync shows the cloud revision, source device, cloud date and any recorded local edit time. Choose Close to keep working locally, Export Local Backup for a separate archive or Replace Local Film to download and reapply changes manually. Restore Before Sync brings back the previous film as pending local work. Uploading it explicitly will replace the cloud version if the revision still matches.
 
 ## Access and recovery
 
 Use one authenticated owner on both devices. Enforce ownership for database reads, writes and file access. Keep files private and never embed privileged service credentials. Test access denial with a second test account. An expired session or paused backend should leave local editing available. Keep screenplay rollback separate from pre-sync backup so one operation cannot erase the other recovery path.
 
-Target the free plan. Recheck [Supabase limits](https://supabase.com/pricing) and [project pausing](https://supabase.com/docs/guides/platform/free-project-pausing) at setup. Review [database policies](https://supabase.com/docs/guides/database/postgres/row-level-security) and [file policies](https://supabase.com/docs/guides/storage/security/access-control). Sign-in method, remote backup retention, export format and cleanup of unreferenced files are open.
+Target the free plan. Recheck [Supabase limits](https://supabase.com/pricing) and [project pausing](https://supabase.com/docs/guides/platform/free-project-pausing) at setup. Review [database policies](https://supabase.com/docs/guides/database/postgres/row-level-security) and [file policies](https://supabase.com/docs/guides/storage/security/access-control). The private bucket enforces a 50,000,000-byte limit per file within the [Storage upload limits](https://supabase.com/docs/guides/storage/uploads/file-limits). Slate keeps one remote film, one local pre-sync copy and a separate previous backup restore. Exported JSON includes unencrypted attachments. Old and interrupted file uploads remain private and consume space until separately cleaned up.
+
+The final migration sets all three RPCs to security invoker. Row policies on the private table and the storage bucket restrict reads and writes to the authenticated owner. Clients can insert immutable files and read their own files. Each publish checks the payload checksum, owner-scoped attachment names and sizes, and base revision in the same transaction. Slate verifies file bytes on receipt. A local SwiftData journal records the attempted snapshot before sending it. On the next check Slate can recognize a successful upload even if the response was lost.
 
 ## Failure tests
 

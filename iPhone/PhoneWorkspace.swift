@@ -39,7 +39,7 @@ struct PhoneWorkspace: View {
                 }
                 .background(style.canvas)
                 .navigationTitle("Slate")
-                .toolbar { BackupMenu() }
+                .toolbar { CloudControls(); BackupMenu() }
                 .navigationBarTitleDisplayMode(.inline)
                 .sheet(item: $editing) { SceneEditor(scene: $0) }
             }
@@ -66,7 +66,7 @@ struct PhoneWorkspace: View {
                     Divider()
                 }
                 .navigationTitle("Slate")
-                .toolbar { BackupMenu() }
+                .toolbar { CloudControls(); BackupMenu() }
             }
             .tabItem { Label("Resources", systemImage: "folder") }
             .tag(Workspace.resources)

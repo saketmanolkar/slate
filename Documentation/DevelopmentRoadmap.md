@@ -10,7 +10,9 @@
 
 **Phase 5 implemented and rehearsed on Mac.** The desktop workspace supports editing, scene production and favourite review in wide and compact layouts. The keyboard and pointer rehearsal used a separate local film. See [Phase 5 verification](../README.md#phase-5-verification--30-december-2026) and [Mac shortcuts](../README.md#work-through-a-scene-on-mac).
 
-**Next planned phase is Phase 6, Supabase.** Agree on sign-in, local recovery and handling conflicting edits before connecting manual Upload and Sync. Both apps currently work locally.
+**Phase 6 implemented and tested with synthetic data.** Both apps have manual Upload and Sync, conflict checks, local export and recovery. The free hosted project passed a two-way Swift client test. See [Phase 6 verification](../README.md#phase-6-verification--30-december-2026).
+
+**Next is Phase 7, shoot rehearsal.** Use the same verified Slate account on both devices. First rehearse in isolated builds with synthetic material before relying on a real shoot.
 
 ## Build sequence after design review
 
@@ -27,6 +29,6 @@
 ## Decisions still needed
 
 - Before physical iPhone testing, confirm the phone’s iOS version and record the signing and installation steps using the free Apple account.
-- Before sync work, confirm sign-in, storage limits, backup retention and how to recover divergent copies. Use test material before any live transfer.
+- Decide when to prune unused files. Keep older exports outside the app before replacing the film or reprovisioning.
 
 Mark a phase complete only with evidence. Keep prototype interactions and real device results distinct. Return to the [project guide](../AGENTS.md) for the full documentation map.

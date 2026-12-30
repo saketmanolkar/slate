@@ -8,7 +8,7 @@ final class FilmSession: ObservableObject {
     @Published private(set) var failure: String?
     @Published var seedError: String?
     @Published private(set) var workspaceID = UUID()
-    private var store: LocalStore?
+    private(set) var store: LocalStore?
     private let root: URL
 
     init(root: URL = LocalStore.defaultRoot) {
@@ -96,6 +96,21 @@ final class FilmSession: ObservableObject {
             throw FilmError.invalidFile
         }
         return pdf
+    }
+
+    func refreshTransfer(replaced: Bool) {
+        if replaced, failure == nil {
+            film = store?.film
+            workspaceID = UUID()
+        } else {
+            objectWillChange.send()
+        }
+    }
+
+    func restoreBeforeSync(generation: Int) throws {
+        guard let store, failure == nil else { throw FilmError.stale }
+        try store.restoreBeforeSync(expected: generation)
+        refreshTransfer(replaced: true)
     }
 
     func backup() throws -> Data {

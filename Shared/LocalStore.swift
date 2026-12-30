@@ -50,15 +50,45 @@ enum ScriptSchema: VersionedSchema {
     }
 }
 
-enum LocalMigration: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [BaselineSchema.self, LocalSchema.self, ScriptSchema.self] }
-    static var stages: [MigrationStage] {
-        [.lightweight(fromVersion: BaselineSchema.self, toVersion: LocalSchema.self),
-         .lightweight(fromVersion: LocalSchema.self, toVersion: ScriptSchema.self)]
+enum TransferSchema: VersionedSchema {
+    static var versionIdentifier = Schema.Version(4, 0, 0)
+    static var models: [any PersistentModel.Type] {
+        [LocalSchema.LocalFilm.self, ScriptSchema.ScriptHistory.self, Journal.self]
+    }
+
+    @Model final class Journal {
+        @Attribute(.unique) var key: String
+        var metadata: Data
+        var beforeSync: Data?
+        init(metadata: Data) {
+            key = "cloud"
+            self.metadata = metadata
+        }
     }
 }
 
-private extension Data {
+struct TransferState: Codable, Equatable {
+    struct Attempt: Codable, Equatable {
+        let id: UUID
+        let generation: Int
+        let digest: String
+    }
+    var scope: String?
+    var accepted: UUID?
+    var attempt: Attempt?
+    var edited: Date?
+}
+
+enum LocalMigration: SchemaMigrationPlan {
+    static var schemas: [any VersionedSchema.Type] { [BaselineSchema.self, LocalSchema.self, ScriptSchema.self, TransferSchema.self] }
+    static var stages: [MigrationStage] {
+        [.lightweight(fromVersion: BaselineSchema.self, toVersion: LocalSchema.self),
+         .lightweight(fromVersion: LocalSchema.self, toVersion: ScriptSchema.self),
+         .lightweight(fromVersion: ScriptSchema.self, toVersion: TransferSchema.self)]
+    }
+}
+
+extension Data {
     var digest: String {
         SHA256.hash(data: self).map { String(format: "%02x", $0) }.joined()
     }
@@ -139,6 +169,9 @@ final class LocalStore {
     private(set) var film: Film
     private(set) var generation: Int
     private(set) var pending: Bool
+    private(set) var transfer = TransferState()
+    private(set) var revision = 0
+    private(set) var hasBeforeSync = false
     private(set) var hasPrevious: Bool
     private(set) var hasScriptHistory = false
 
@@ -152,7 +185,7 @@ final class LocalStore {
         let directory = root.appendingPathComponent("Files", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         files = FilmFiles(directory: directory)
-        let schema = Schema(versionedSchema: ScriptSchema.self)
+        let schema = Schema(versionedSchema: TransferSchema.self)
         let config = ModelConfiguration(schema: schema, url: root.appendingPathComponent("Slate.store"),
                                         cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, migrationPlan: LocalMigration.self, configurations: [config])
@@ -173,6 +206,11 @@ final class LocalStore {
         generation = record.generation
         pending = record.pending
         hasPrevious = record.previous != nil
+        revision = record.baseRevision ?? 0
+        if let journal = try context.fetch(FetchDescriptor<TransferSchema.Journal>()).first {
+            transfer = try JSONDecoder().decode(TransferState.self, from: journal.metadata)
+            hasBeforeSync = journal.beforeSync != nil
+        }
         hasScriptHistory = try context.fetch(FetchDescriptor<History>()).first?.previous != nil
     }
 
@@ -244,31 +282,111 @@ final class LocalStore {
         try commit(candidate, change: .backup)
     }
 
-    private enum Change { case seed, edit, backup, script }
+    // Persist the attempt before the publish request. After a lost response the
+    // server's snapshot ID proves whether that exact version reached the server.
+    func beginUpload(scope: String, id: UUID, digest: String, expected: Int) throws {
+        guard generation == expected, transfer.scope == nil || transfer.scope == scope else {
+            throw FilmError.stale
+        }
+        var next = transfer
+        next.scope = scope
+        next.attempt = .init(id: id, generation: generation, digest: digest)
+        try checkpoint(next, base: revision, dirty: pending)
+    }
 
-    private func commit(_ candidate: Film, change: Change) throws {
-        let payload = try FilmPayload.encode(candidate)
+    func acknowledge(scope: String, id: UUID, digest: String, base: Int) throws {
+        guard transfer.scope == scope, let attempt = transfer.attempt, attempt.id == id,
+              attempt.digest == digest, base > 0, base - 1 == revision else { throw FilmError.stale }
+        var next = transfer
+        next.accepted = id
+        next.attempt = nil
+        try checkpoint(next, base: base, dirty: generation != attempt.generation)
+    }
+
+    private func transaction() throws -> (ModelContext, Record, TransferSchema.Journal) {
         let context = ModelContext(container)
         context.autosaveEnabled = false
         guard let record = try context.fetch(FetchDescriptor<Record>()).first,
-              record.generation == generation else { throw FilmError.stale }
+              record.generation == generation, (record.baseRevision ?? 0) == revision else {
+            throw FilmError.stale
+        }
+        let journal: TransferSchema.Journal
+        if let stored = try context.fetch(FetchDescriptor<TransferSchema.Journal>()).first {
+            guard try JSONDecoder().decode(TransferState.self, from: stored.metadata) == transfer
+            else { throw FilmError.stale }
+            journal = stored
+        } else {
+            journal = TransferSchema.Journal(metadata: Data())
+            context.insert(journal)
+        }
+        return (context, record, journal)
+    }
+
+    private func checkpoint(_ next: TransferState, base: Int, dirty: Bool) throws {
+        let (context, record, journal) = try transaction()
+        record.baseRevision = base
+        record.pending = dirty
+        journal.metadata = try JSONEncoder().encode(next)
+        try context.save()
+        revision = base
+        transfer = next
+        pending = dirty
+    }
+
+    func installSync(_ candidate: Film, scope: String, base: Int, snapshot: UUID, expected: Int) throws {
+        guard generation == expected, base > revision, transfer.scope == nil || transfer.scope == scope
+        else { throw FilmError.stale }
+        for file in film.files + candidate.files { _ = try files.read(file) }
+        try commit(candidate, change: .download(scope, base, snapshot))
+    }
+
+    func restoreBeforeSync(expected: Int) throws {
+        let context = ModelContext(container)
+        guard generation == expected, let previous = try context.fetch(FetchDescriptor<TransferSchema.Journal>()).first?.beforeSync
+        else { throw FilmError.stale }
+        let candidate = try FilmPayload.decode(previous)
+        for file in candidate.files + film.files { _ = try files.read(file) }
+        try commit(candidate, change: .backup)
+    }
+
+    private enum Change {
+        case seed, edit, backup, script
+        case download(String, Int, UUID)
+    }
+
+    private func commit(_ candidate: Film, change: Change) throws {
+        let payload = try FilmPayload.encode(candidate)
+        let (context, record, journal) = try transaction()
+        var next = transfer
+        next.edited = Date()
+        record.pending = true
         let existing = try context.fetch(FetchDescriptor<History>()).first
         let history = existing ?? History()
-        if change != .edit && existing == nil { context.insert(history) }
+        if case .edit = change { /* Editing alone does not consume the initial seed. */ }
+        else if existing == nil { context.insert(history) }
         switch change {
         case .backup:
             record.previous = record.payload
             if candidate.id != film.id { history.previous = nil }
+        case .download(let scope, let base, let snapshot):
+            journal.beforeSync = record.payload
+            if candidate.id != film.id { history.previous = nil }
+            next = TransferState(scope: scope, accepted: snapshot)
+            record.baseRevision = base
+            record.pending = false
         case .script: history.previous = record.payload
         case .seed, .edit: break
         }
         record.payload = payload
         record.generation += 1
-        record.pending = true
+        journal.metadata = try JSONEncoder().encode(next)
         try context.save()
         film = candidate
         generation = record.generation
-        pending = true
+        revision = record.baseRevision ?? 0
+        pending = record.pending
+        transfer = next
+        hasBeforeSync = journal.beforeSync != nil
         hasScriptHistory = history.previous != nil
         hasPrevious = record.previous != nil
     }

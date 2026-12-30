@@ -52,7 +52,7 @@ struct MacWorkspace: View {
             .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(style.canvas)
         }
-        .toolbar { BackupMenu() }
+        .toolbar { CloudControls(); BackupMenu() }
         .sheet(item: $editing) { scene in
             SceneEditor(scene: scene) { id in
                 selectedID = id

@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct BackupDocument: FileDocument {
+struct BackupDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.json] }
     let data: Data
 
@@ -24,6 +24,7 @@ struct BackupMenu: View {
     @State private var importing = false
     @State private var generation = 0
     @State private var selection: URL?
+    @State private var beforeSync = false
     @State private var confirming = false
     @State private var message: String?
 
@@ -40,6 +41,12 @@ struct BackupMenu: View {
                 importing = true
             }
             .disabled(session.failure != nil)
+            if session.store?.hasBeforeSync == true && session.failure == nil {
+                Button("Restore Before Sync…", systemImage: "clock.arrow.circlepath") {
+                    generation = session.generation
+                    beforeSync = true
+                }
+            }
             if session.hasPrevious && session.failure == nil {
                 Button("Restore Previous Copy…", systemImage: "arrow.uturn.backward") {
                     generation = session.generation
@@ -66,6 +73,15 @@ struct BackupMenu: View {
             Button("Restore", role: .destructive) { restore() }
         } message: {
             Text("Restore \(selection?.lastPathComponent ?? "the previous copy") on this device? Slate will keep the current film as your one previous copy.")
+        }
+        .alert("Restore the film from before Sync?", isPresented: $beforeSync) {
+            Button("Cancel", role: .cancel) {}
+            Button("Restore", role: .destructive) {
+                do { try session.restoreBeforeSync(generation: generation) }
+                catch { message = error.localizedDescription }
+            }
+        } message: {
+            Text("This replaces this device’s film and keeps the current version under Restore Previous Copy. Your cloud copy stays unchanged.")
         }
         .alert("Backup failed", isPresented: Binding(
             get: { message != nil }, set: { if !$0 { message = nil } }

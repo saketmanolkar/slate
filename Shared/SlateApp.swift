@@ -2,19 +2,20 @@ import SwiftUI
 
 @main
 struct SlateApp: App {
+    @StateObject private var cloud = CloudAccount()
     @StateObject private var session = FilmSession()
 
     var body: some Scene {
         #if os(macOS)
         Window("Slate", id: "film") {
-            FilmRoot().environmentObject(session)
+            FilmRoot().environmentObject(session).environmentObject(cloud)
         }
         .defaultSize(width: 1100, height: 740)
         .commands { FilmCommands() }
         #else
         WindowGroup {
             FilmRoot()
-                .environmentObject(session)
+                .environmentObject(session).environmentObject(cloud)
         }
         #endif
     }

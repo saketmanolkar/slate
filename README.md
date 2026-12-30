@@ -1,6 +1,14 @@
 # Slate
 
-**Phase 5 · Mac.** Both apps support the offline scene, production and resource workflow. Each device keeps its own film. A private backup transfers a complete copy. Supabase Upload and Sync are planned for Phase 6.
+**Phase 6 · Supabase.** Slate saves locally on Mac and iPhone. Use the cloud with the up arrow to Upload, the down arrow to Sync and the ellipsis for Backups. The orange dot means local changes are waiting to upload.
+
+## Transfer a film
+
+1. Start on the device with your current work. Export a backup from each device if both have edits you want to keep.
+2. Choose **Upload → New to Slate?** Create one Slate account, confirm the email and sign in. Use that same account on both devices. This login is separate from your Supabase dashboard login. The app holds your session in memory. Sign in again after quitting or when it expires.
+3. Choose **Upload Film**. This sends the full film, including the private screenplay, PDFs and photos. Wait for the revision number.
+4. On the other device choose **Sync**, sign in, review the revision and choose **Replace Local Film**. Sync saves the previous film locally. Choose **Backups → Restore Before Sync** to recover it.
+5. Upload after a shoot. Sync on the Mac before editing. If both devices changed, export the local copy, Sync and reapply the differences manually. [Transfer details and setup](Documentation/Synchronisation.md).
 
 ## Work through a scene on Mac
 
@@ -54,7 +62,7 @@ Git ignores the source copies and generated index. **Personal builds bundle the 
 2. Open Post-production for the same scene and return to Edit Notes. Both sections show the same pair of notes. Other scenes have their own notes.
 3. Quit and reopen Slate. Return to Scene 04 and verify the notes.
 4. From the toolbar’s **Backups** menu (…), choose **Export Backup**. Keep the JSON file private and outside the app and repository. A backup contains the film and any attached files in an unencrypted format.
-5. **Restore Backup** replaces the whole local film after confirmation. **Restore Previous Copy** switches back to the one copy saved just before the last restore. Export first if you need longer history. No data travels to Supabase.
+5. **Restore Backup** replaces the whole local film after confirmation. **Restore Previous Copy** switches back to the one copy saved just before the last restore. Export first if you need longer history. Backup operations stay local.
 
 If a save fails, leave Slate open. Retry the save or use **Export Unsaved Draft** to preserve a separate copy before quitting.
 
@@ -74,6 +82,22 @@ xcrun swiftc Shared/{Workspace,Film,FilmEditing,LocalStore,FadeIn,Revision,FilmS
 .build/storage-checks
 python3 Tests/run_import_checks.py
 ```
+
+## Phase 6 verification · 30 December 2026
+
+Both Xcode targets built. The Mac Upload form and iPhone 17 simulator Sync form opened. After migration, both stored film payloads, pending flags, generations and file hashes matched their respective pre-upgrade backups. Personal signup and a physical iPhone rehearsal remain outstanding.
+
+Two isolated Swift clients used the hosted project with a disposable account and a synthetic film. They signed in separately, transferred an attachment, sent an edit back, rejected a stale upload and restored the prior film after reopening the store. The test account, snapshot and object were removed. No personal film was uploaded. Tests/HostedChecks.swift requires an empty disposable account with an @example.invalid address in SLATE_TEST_EMAIL and its password on standard input. Run it only with dedicated test credentials and retire the fixture afterward.
+
+For repeatable checks, run the following from the project root. The SQL checks require PostgreSQL tools on PATH and create a temporary local cluster with TCP disabled.
+
+```sh
+mkdir -p .build
+xcrun swiftc Shared/{Workspace,Film,LocalStore,FadeIn,Revision,CloudTransfer,SupabaseClient}.swift Tests/TransferChecks.swift -o .build/transfer-checks && .build/transfer-checks
+python3 Tests/check_sync_sql.py
+```
+
+Temporary stores cover divergent changes, attachment reuse, invalid bytes, interrupted uploads, a lost acknowledgment after relaunch, changes during transfer, wrong accounts and recovery. PostgreSQL checks cover two owners, missing files, simultaneous writers and idempotent retry. The hosted database also rejected an anonymous read and passed isolation checks using synthetic identities.
 
 ## Phase 5 verification · 30 December 2026
 
