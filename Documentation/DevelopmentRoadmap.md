@@ -12,7 +12,7 @@
 
 **Phase 6 implemented and tested with synthetic data.** Both apps have manual Upload and Sync, conflict checks, local export and recovery. The free hosted project passed a two-way Swift client test. See [Phase 6 verification](../README.md#phase-6-verification--30-december-2026).
 
-**Next is Phase 7, shoot rehearsal.** Use the same verified Slate account on both devices. First rehearse in isolated builds with synthetic material before relying on a real shoot.
+**Phase 7 passed on the Mac and iPhone 17 simulator.** A synthetic shoot survived offline restart, an in-place simulator reinstall, transfer in both directions and separate clean restores from backup and Supabase. [Physical signing and reprovisioning](ShootRehearsal.md) remain unverified on the iPhone 13.
 
 ## Build sequence after design review
 

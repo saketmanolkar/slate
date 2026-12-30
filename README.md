@@ -1,6 +1,8 @@
 # Slate
 
-**Phase 6 · Supabase.** Slate saves locally on Mac and iPhone. Use the cloud with the up arrow to Upload, the down arrow to Sync and the ellipsis for Backups. The orange dot means local changes are waiting to upload.
+**Phase 7 · Shoot rehearsal.** The Mac and iPhone 17 simulator passed the [shoot and recovery checks](Documentation/ShootRehearsal.md). Physical signing and reprovisioning remain open.
+
+Slate saves locally on Mac and iPhone. Use the cloud with the up arrow to Upload, the down arrow to Sync and the ellipsis for Backups. The orange dot means local changes are waiting to upload.
 
 ## Transfer a film
 
@@ -82,6 +84,10 @@ xcrun swiftc Shared/{Workspace,Film,FilmEditing,LocalStore,FadeIn,Revision,FilmS
 .build/storage-checks
 python3 Tests/run_import_checks.py
 ```
+
+## Phase 7 verification · 30 December 2026
+
+A separate Mac test build prepared a synthetic film. An iPhone 17 simulator downloaded it, logged four takes offline, kept the pending edits across relaunch and an in-place reinstall and uploaded revision 2. The Mac recovered the same shot groups, favourites, notes, shared links and three attachments. A clean offline restore and a separate clean cloud Sync both reproduced the same film. The arm64 iPhone build compiled without signing. See [the full test and remaining device steps](Documentation/ShootRehearsal.md).
 
 ## Phase 6 verification · 30 December 2026
 

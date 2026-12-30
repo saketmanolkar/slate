@@ -48,4 +48,4 @@ SwiftData schema 3 adds a separate screenplay history record. Its presence preve
 
 ## Open decisions
 
-The initial targets are macOS 14 and iOS 17. Select sign-in and backup retention before remote integration. See [Development roadmap](DevelopmentRoadmap.md).
+The initial targets are macOS 14 and iOS 17. Email sign-in, recovery and retention are documented in [Synchronisation](Synchronisation.md). Physical signing remains to be checked on the iPhone 13. See [Development roadmap](DevelopmentRoadmap.md).
