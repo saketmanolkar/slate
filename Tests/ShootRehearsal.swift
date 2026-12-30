@@ -134,7 +134,65 @@ private enum Rehearsal {
         try s.edit { $0.scenes[0].wrapped = true }
     }
 
+// A separate exercise uses an empty disposable account. Each step runs
+    // in a fresh process, with credentials supplied only at the first launch.
+    static func sessionCheck(_ step: String) async throws {
+        guard let project = CloudProject.bundled else { throw CloudError.configuration }
+        let keychain = SessionKeychain(project: project)
+        let login = root.appendingPathComponent("login.json")
+        if step == "account-login" {
+            let auth = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: login))
+            try FileManager.default.removeItem(at: login)
+            guard let email = auth["email"], let password = auth["password"],
+                  email.hasSuffix("@example.invalid") else { throw CloudError.configuration }
+            let client = try await SupabaseClient.signIn(project: project, email: email, password: password, storage: keychain)
+            try check(try await client.head() == nil)
+            guard let saved = try await keychain.read() else { throw FilmError.damaged }
+            try check(saved.range(of: Data(password.utf8)) == nil)
+            return
+        }
+        try check(!FileManager.default.fileExists(atPath: login.path))
+        if step == "account-empty" {
+            try check(try await keychain.read() == nil)
+            return
+        }
+        guard let original = try await keychain.read(),
+              var saved = try JSONSerialization.jsonObject(with: original) as? [String: Any],
+              let previous = saved["login"] as? [String: Any] else { throw FilmError.damaged }
+        if step == "account-offline" || step == "account-refresh" {
+            // Expire only our local deadline. Supabase still issues and verifies real tokens.
+            saved["expires"] = 0
+            try await keychain.write(JSONSerialization.data(withJSONObject: saved))
+        }
+        guard let client = try await SupabaseClient.restore(project: project, storage: keychain),
+              client.email.hasSuffix("@example.invalid") else { throw FilmError.damaged }
+        switch step {
+        case "account-offline":
+            let before = try await keychain.read()
+            do {
+                _ = try await client.head()
+                throw FilmError.damaged
+            } catch let error as URLError where error.code == .notConnectedToInternet {}
+            try check(try await keychain.read() == before)
+        case "account-refresh":
+            async let first = client.head()
+            async let second = client.head()
+            let results = try await (first, second)
+            try check(results.0 == nil && results.1 == nil)
+            guard let updated = try await keychain.read(),
+                  let next = try JSONSerialization.jsonObject(with: updated) as? [String: Any],
+                  let token = next["login"] as? [String: Any] else { throw FilmError.damaged }
+            try check(token["refresh_token"] as? String != previous["refresh_token"] as? String)
+        case "account-logout":
+            try check(try await client.head() == nil)
+            try await client.signOut()
+            try check(try await keychain.read() == nil)
+        default: throw FilmError.stale
+        }
+    }
+
     static func perform(_ step: String, _ s: FilmSession, _ store: LocalStore) async throws {
+        if step.hasPrefix("account-") { return try await sessionCheck(step) }
         let backup = root.appendingPathComponent("export.json")
         if CommandLine.arguments.contains("--offline") {
             guard let project = CloudProject.bundled else { throw CloudError.configuration }

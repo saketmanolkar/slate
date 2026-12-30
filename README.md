@@ -7,7 +7,7 @@ Slate saves locally on Mac and iPhone. Use the cloud with the up arrow to Upload
 ## Transfer a film
 
 1. Start on the device with your current work. Export a backup from each device if both have edits you want to keep.
-2. Choose **Upload → New to Slate?** Create one Slate account, confirm the email and sign in. Use that same account on both devices. This login is separate from your Supabase dashboard login. The app holds your session in memory. Sign in again after quitting or when it expires.
+2. Choose **Upload → New to Slate?** Create one Slate account, confirm the email and sign in. Use that same account on both devices. This login is separate from your Supabase dashboard login. Sign in once per device. Slate saves the session in that device’s Keychain and renews it when you use Upload or Sync. Sign Out on This Device leaves the other device signed in.
 3. Choose **Upload Film**. This sends the full film, including the private screenplay, PDFs and photos. Wait for the revision number.
 4. On the other device choose **Sync**, sign in, review the revision and choose **Replace Local Film**. Sync saves the previous film locally. Choose **Backups → Restore Before Sync** to recover it.
 5. Upload after a shoot. Sync on the Mac before editing. If both devices changed, export the local copy, Sync and reapply the differences manually. [Transfer details and setup](Documentation/Synchronisation.md).
@@ -85,6 +85,10 @@ xcrun swiftc Shared/{Workspace,Film,FilmEditing,LocalStore,FadeIn,Revision,FilmS
 python3 Tests/run_import_checks.py
 ```
 
+## Persistent sign-in verification
+
+The Mac and iPhone 17 simulator each signed in once with a disposable account. Both retained their Keychain sessions across offline launches and renewed them online without the password. Signing out on the simulator left the Mac able to renew its session. Both devices cleared their own Keychain entries on sign-out. Physical iPhone testing remains open.
+
 ## Phase 7 verification · 30 December 2026
 
 A separate Mac test build prepared a synthetic film. An iPhone 17 simulator downloaded it, logged four takes offline, kept the pending edits across relaunch and an in-place reinstall and uploaded revision 2. The Mac recovered the same shot groups, favourites, notes, shared links and three attachments. A clean offline restore and a separate clean cloud Sync both reproduced the same film. The arm64 iPhone build compiled without signing. See [the full test and remaining device steps](Documentation/ShootRehearsal.md).
@@ -99,7 +103,7 @@ For repeatable checks, run the following from the project root. The SQL checks r
 
 ```sh
 mkdir -p .build
-xcrun swiftc Shared/{Workspace,Film,LocalStore,FadeIn,Revision,CloudTransfer,SupabaseClient}.swift Tests/TransferChecks.swift -o .build/transfer-checks && .build/transfer-checks
+xcrun swiftc Shared/{Workspace,Film,LocalStore,FadeIn,Revision,CloudTransfer,SessionKeychain,SupabaseClient}.swift Tests/TransferChecks.swift -o .build/transfer-checks && .build/transfer-checks
 python3 Tests/check_sync_sql.py
 ```
 

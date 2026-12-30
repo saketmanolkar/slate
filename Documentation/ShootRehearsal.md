@@ -34,6 +34,8 @@ printf '%s\n' "$TEST_PASSWORD" | SLATE_TEST_EMAIL="$SLATE_TEST_EMAIL" python3 Te
 unset TEST_PASSWORD
 ```
 
+For the sign-in checks alone, add `--sessions` to the Python command. The runner signs in once per test device and relaunches without credentials. It changes the local expiry time to test renewal, blocks the network for the offline check, then tests independent sign-out. This mode uses an empty account and never uploads a film.
+
 Only the uniquely identified test app is reinstalled and removed. After running, remove the disposable owner's objects from the private bucket using the Storage dashboard, then retire that test user. Confirm the test owner's film was removed. Do not use the personal account for the runner.
 
 ## Remaining physical iPhone 13 check

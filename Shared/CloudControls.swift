@@ -51,6 +51,7 @@ private struct TransferReview: View {
     @State private var backup: BackupDocument?
     @State private var exporting = false
     @State private var creating = false
+    @State private var restored = false
 
     var body: some View {
         NavigationStack {
@@ -78,11 +79,16 @@ private struct TransferReview: View {
                         }
                     }
                     Section {
-                        Button("Sign Out") {
-                            account.client = nil
-                            clearReview()
+                        Button("Sign Out on This Device") {
+                            run {
+                                try await client.signOut()
+                                account.client = nil
+                                clearReview()
+                            }
                         }
                     } footer: { Text(client.email) }
+                } else if !restored, CloudProject.bundled != nil {
+                    if !account.busy { Button("Retry Saved Sign-In") { openAccount() } }
                 } else if let project = CloudProject.bundled {
                     Section {
                         TextField("Email", text: $email)
@@ -103,7 +109,10 @@ private struct TransferReview: View {
                                     creating = false
                                     message = "Check your email and confirm your address, then sign in here."
                                 } else {
-                                    let client = try await SupabaseClient.signIn(project: project, email: address, password: password)
+                                    let client = try await SupabaseClient.signIn(
+                                        project: project, email: address, password: password,
+                                        storage: SessionKeychain(project: project)
+                                    )
                                     account.client = client
                                     try await check(client)
                                 }
@@ -116,11 +125,11 @@ private struct TransferReview: View {
                             message = nil
                         }
                     } header: { Text("Slate account") }
-                    footer: { Text("Use the same email on your Mac and iPhone. Signing in checks the cloud copy. Your film stays on this device until you choose Upload.") }
+                    footer: { Text("Sign in once on each device with the same Slate account. Your session stays in Keychain. Upload sends your film only when you confirm.") }
                 } else {
                     Text(CloudError.configuration.localizedDescription)
                 }
-                if account.busy { ProgressView("Contacting Supabase…") }
+                if account.busy { ProgressView(restored ? "Contacting Supabase…" : "Checking Keychain…") }
                 if let message { Text(message).fixedSize(horizontal: false, vertical: true) }
             }
             .formStyle(.grouped)
@@ -140,7 +149,7 @@ private struct TransferReview: View {
             backup = nil
             if case .failure(let error) = result { message = error.localizedDescription }
         }
-        .onAppear { if let client = account.client { review(client) } }
+        .onAppear { if !restored { openAccount() } }
     }
 
     @ViewBuilder private func choices(_ client: SupabaseClient, _ local: LocalStore, _ expected: Int) -> some View {
@@ -194,6 +203,19 @@ private struct TransferReview: View {
         return CloudTransfer(local: store, remote: client) { session.failure == nil && session.store === store }
     }
 
+    private func openAccount() {
+        guard let project = CloudProject.bundled else { return }
+        run {
+            if account.client == nil {
+                account.client = try await SupabaseClient.restore(
+                    project: project, storage: SessionKeychain(project: project)
+                )
+            }
+            restored = true
+            if let client = account.client { try await check(client) }
+        }
+    }
+
     private func clearReview() {
         generation = nil
         head = nil
@@ -221,7 +243,10 @@ private struct TransferReview: View {
             do { try await action() }
             catch {
                 clearReview()
-                if case CloudError.signIn = error { account.client = nil }
+                if case CloudError.signIn = error {
+                    account.client = nil
+                    restored = true
+                }
                 message = error.localizedDescription
             }
         }

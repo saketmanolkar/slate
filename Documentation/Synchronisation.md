@@ -22,7 +22,11 @@ The personal builds use the free Slate project in Mumbai. For a separate environ
 {"ref":"your-project-ref","publishableKey":"sb_publishable_…"}
 ```
 
-Create the Slate account once on the Mac. Email signup is enabled for first use. For this personal project, turn off new signups in Supabase Auth once your account works on both devices. Each account has an isolated film. The app keeps the login in memory and binds its local transfer history to the project and account. Signing out leaves the local film available offline.
+Create the Slate account once on the Mac. Email signup is enabled for first use. For this personal project, turn off new signups in Supabase Auth once your account works on both devices. Each account has an isolated film. Each device keeps its own session in Apple Keychain, separate from the film and backups. Slate never saves the password. Local transfer history remains bound to the project and account.
+
+Opening Upload or Sync restores the saved session. If the access token is near expiry, Slate renews it before making the request. Concurrent requests share one renewal. An offline error leaves the saved session in place. A revoked session requires another sign-in. Opening the film alone requires no account or network.
+
+Sign Out on This Device clears the local login and attempts to revoke just that device’s session with Supabase. Offline sign-out still clears the local copy. The film stays on the device. See [Supabase session behaviour](https://supabase.com/docs/guides/auth/sessions) and [sign-out scopes](https://supabase.com/docs/guides/auth/signout).
 
 ## Transfer contract
 

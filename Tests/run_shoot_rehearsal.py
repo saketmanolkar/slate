@@ -44,7 +44,7 @@ def build(work):
         print("Built isolated", target, flush=True)
 
 
-def run(work, device, email, password):
+def run(work, device, email, password, sessions=False):
     ident = (work/"identifier").read_text()
     if ident != PREFIX + uuid.UUID(ident.removeprefix(PREFIX)).hex or not email.endswith("@example.invalid"):
         raise ValueError("Expected an isolated build ID and disposable test email")
@@ -83,7 +83,7 @@ def run(work, device, email, password):
         args = ["--step="+name]
         if offline:
             args.append("--offline")
-        else:
+        elif not sessions or name == "account-login":
             with open(login, "x", opener=lambda path, flags: os.open(path, flags, 0o600)) as handle:
                 handle.write(credentials)
         proc = None
@@ -118,6 +118,18 @@ def run(work, device, email, password):
     try:
         sim("install", str(phone))
         installed = True
+        if sessions:
+            for desktop in [True, False]:
+                step("account-login", desktop=desktop)
+                step("account-offline", desktop=desktop, offline=True)
+                step("account-refresh", desktop=desktop)
+            step("account-logout")
+            step("account-empty", offline=True)
+            step("account-refresh", desktop=True)
+            step("account-logout", desktop=True)
+            step("account-empty", desktop=True, offline=True)
+            print("Passed independent Keychain sign-in, offline restart, renewal and device-only logout.")
+            return
         first = step("prepare", desktop=True)
         step("sync", expected=first)
         shot = step("shoot", offline=True)
@@ -148,6 +160,7 @@ def run(work, device, email, password):
 if __name__ == "__main__":
     args = argparse.ArgumentParser()
     args.add_argument("simulator", help="Booted simulator UDID")
+    args.add_argument("--sessions", action="store_true", help="Test Keychain and session renewal only")
     options = args.parse_args()
     address = os.environ["SLATE_TEST_EMAIL"]
     secret = sys.stdin.readline().rstrip("\r\n")
@@ -157,4 +170,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=ROOT/".build") as temporary:
         project = Path(temporary)
         build(project)
-        run(project, str(uuid.UUID(options.simulator)).upper(), address, secret)
+        run(project, str(uuid.UUID(options.simulator)).upper(), address, secret, sessions=options.sessions)

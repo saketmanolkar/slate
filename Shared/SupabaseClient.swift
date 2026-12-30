@@ -22,39 +22,143 @@ private final class RefuseRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
-// Only public configuration is bundled. The access token lives for this session.
+// Only the native account screen opts into persistence. CLI tests and
+// disposable rehearsal clients never touch the personal app's Keychain item.
 @MainActor
 final class SupabaseClient: FilmRemote {
-    private struct Login: Decodable {
-        struct User: Decodable { let id: UUID }
+    private struct Login: Codable {
+        struct User: Codable { let id: UUID }
         let access_token: String
+        let refresh_token: String
+        let expires_in: TimeInterval
+        let expires_at: TimeInterval?
         let user: User
     }
+
+    private struct Saved: Codable {
+        let email: String
+        let login: Login
+        let expires: Date
+        init(email: String, response: Data) throws {
+            self.email = email
+            login = try JSONDecoder().decode(Login.self, from: response)
+            guard !login.access_token.isEmpty, !login.refresh_token.isEmpty else { throw CloudError.unavailable }
+            expires = login.expires_at.map(Date.init(timeIntervalSince1970:)) ?? Date().addingTimeInterval(login.expires_in)
+        }
+    }
+
+    private enum AuthFailure: Error { case unauthorized, revoked }
     private static let session = URLSession(configuration: .ephemeral, delegate: RefuseRedirect(), delegateQueue: nil)
     private let project: CloudProject
-    private let login: Login
-    let email: String
-    private var owner: String { login.user.id.uuidString.lowercased() }
+    private let storage: (any SessionStorage)?
+    private let transport: URLSession
+    private var saved: Saved
+    private var refreshing: Task<Void, Error>?
+    private var needsSave = false
+    private var signedOut = false
+
+    var email: String { saved.email }
+    private var owner: String { saved.login.user.id.uuidString.lowercased() }
     var scope: String { project.ref + "/" + owner }
 
-    private init(project: CloudProject, login: Login, email: String) {
+    private init(project: CloudProject, saved: Saved, storage: (any SessionStorage)?, transport: URLSession?) {
         self.project = project
-        self.login = login
-        self.email = email
+        self.saved = saved
+        self.storage = storage
+        self.transport = transport ?? Self.session
+    }
+
+    static func restore(project: CloudProject, storage: any SessionStorage,
+                        transport: URLSession? = nil) async throws -> SupabaseClient? {
+        guard let data = try await storage.read() else { return nil }
+        guard let saved = try? JSONDecoder().decode(Saved.self, from: data) else {
+            try await storage.remove()
+            throw CloudError.signIn
+        }
+        return SupabaseClient(project: project, saved: saved, storage: storage, transport: transport)
     }
 
     static func register(project: CloudProject, email: String, password: String) async throws {
         let data = try JSONEncoder().encode(["email": email, "password": password])
-        _ = try await request(project, path: "auth/v1/signup", body: data)
+        _ = try await request(project, path: "auth/v1/signup", body: data, transport: session)
     }
 
-    static func signIn(project: CloudProject, email: String, password: String) async throws -> SupabaseClient {
+    static func signIn(project: CloudProject, email: String, password: String,
+                       storage: (any SessionStorage)? = nil, transport: URLSession? = nil) async throws -> SupabaseClient {
         let data = try JSONEncoder().encode(["email": email, "password": password])
-        let result = try await request(project, path: "auth/v1/token?grant_type=password", body: data)
-        return SupabaseClient(project: project, login: try JSONDecoder().decode(Login.self, from: result), email: email)
+        let result = try await request(project, path: "auth/v1/token?grant_type=password", body: data,
+                                       transport: transport ?? session)
+        let saved = try Saved(email: email, response: result)
+        try await storage?.write(JSONEncoder().encode(saved))
+        return SupabaseClient(project: project, saved: saved, storage: storage, transport: transport)
     }
 
-    private static func request(_ project: CloudProject, path: String, body: Data?,
+    func signOut() async throws {
+        // A refresh can rotate tokens. Let it finish before removing the local copy.
+        _ = try? await refreshing?.value
+        try await storage?.remove()
+        signedOut = true
+        // Offline sign-out must still forget the session. Never revoke the other device.
+        _ = try? await Self.request(project, path: "auth/v1/logout?scope=local", body: Data("{}".utf8),
+                                    transport: transport, token: saved.login.access_token)
+    }
+
+    private func persistIfNeeded() async throws {
+        if needsSave {
+            try await storage?.write(JSONEncoder().encode(saved))
+            needsSave = false
+        }
+    }
+
+    // A rotated refresh token must be written exactly once, even if several
+    // operations encounter expiry together. Never erase it on transport errors.
+    private func renew() async throws {
+        if let refreshing { return try await refreshing.value }
+        guard !signedOut else { throw CloudError.signIn }
+        let task = Task { @MainActor in
+            let data = try JSONEncoder().encode(["refresh_token": saved.login.refresh_token])
+            do {
+                let result = try await Self.request(project, path: "auth/v1/token?grant_type=refresh_token",
+                                                    body: data, transport: transport)
+                let updated = try Saved(email: email, response: result)
+                guard updated.login.user.id == saved.login.user.id else { throw CloudError.account }
+                saved = updated
+                needsSave = true
+                try await persistIfNeeded()
+            } catch AuthFailure.revoked {
+                try await storage?.remove()
+                signedOut = true
+                throw CloudError.signIn
+            }
+        }
+        refreshing = task
+        defer { refreshing = nil }
+        try await task.value
+    }
+
+    private func authorized(_ path: String, body: Data?, binary: Bool = false) async throws -> Data {
+        guard !signedOut else { throw CloudError.signIn }
+        if saved.expires.timeIntervalSinceNow <= 60 {
+            try await renew()
+        } else {
+            try await persistIfNeeded()
+        }
+        for attempt in 0...1 {
+            try Task.checkCancellation()
+            guard !signedOut else { throw CloudError.signIn }
+            let token = saved.login.access_token
+            do {
+                return try await Self.request(project, path: path, body: body,
+                                              transport: transport, token: token, binary: binary)
+            } catch AuthFailure.unauthorized {
+                guard attempt == 0 else { throw CloudError.unavailable }
+                if saved.login.access_token == token { try await renew() }
+            }
+        }
+        throw CloudError.unavailable
+    }
+
+    private static func request(_ project: CloudProject, path: String, body: Data?, transport: URLSession,
                                 token: String? = nil, binary: Bool = false) async throws -> Data {
         guard let url = URL(string: "https://\(project.ref).supabase.co/\(path)") else { throw CloudError.configuration }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
@@ -62,19 +166,27 @@ final class SupabaseClient: FilmRemote {
         request.setValue(project.publishableKey, forHTTPHeaderField: "apikey")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if binary { request.setValue("false", forHTTPHeaderField: "x-upsert") }
+        if path.hasPrefix("auth/v1/logout") { request.timeoutInterval = 5 }
         request.setValue(binary ? "application/octet-stream" : "application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await transport.data(for: request)
         guard let status = (response as? HTTPURLResponse)?.statusCode else { throw CloudError.unavailable }
-        if status == 401 || (token == nil && status == 400) { throw CloudError.signIn }
+        if path == "auth/v1/token?grant_type=refresh_token", (400...499).contains(status) {
+            let error = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let code = (error?["error_code"] ?? error?["error"]) as? String ?? ""
+            if ["refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired",
+                "user_not_found", "user_banned", "invalid_grant"].contains(code) { throw AuthFailure.revoked }
+            throw CloudError.unavailable
+        }
+        if status == 401 && token != nil { throw AuthFailure.unauthorized }
+        if token == nil && [400, 401].contains(status) { throw CloudError.signIn }
         if status == 413 { throw CloudError.tooLarge }
         guard (200..<300).contains(status) else { throw CloudError.unavailable }
         return data
     }
 
     private func post(_ path: String, _ fields: [String: Any]) async throws -> Data {
-        try await Self.request(project, path: path, body: JSONSerialization.data(withJSONObject: fields),
-                               token: login.access_token)
+        try await authorized(path, body: JSONSerialization.data(withJSONObject: fields))
     }
 
     func head() async throws -> CloudHead? {
@@ -88,8 +200,8 @@ final class SupabaseClient: FilmRemote {
         let list = try await post("storage/v1/object/list/slate-files",
                                   ["prefix": owner + "/", "search": file.sha256, "limit": 1])
         if try JSONDecoder().decode([ObjectInfo].self, from: list).first?.name == file.sha256 { return }
-        _ = try await Self.request(project, path: "storage/v1/object/slate-files/\(owner)/\(file.sha256)",
-                                   body: bytes, token: login.access_token, binary: true)
+        _ = try await authorized("storage/v1/object/slate-files/\(owner)/\(file.sha256)",
+                                   body: bytes, binary: true)
     }
 
     func publish(_ payload: Data, id: UUID, base: Int) async throws -> CloudHead {
@@ -116,7 +228,7 @@ final class SupabaseClient: FilmRemote {
     }
 
     func download(_ file: FilmFile) async throws -> Data {
-        try await Self.request(project, path: "storage/v1/object/authenticated/slate-files/\(owner)/\(file.sha256)",
-                               body: nil, token: login.access_token)
+        try await authorized("storage/v1/object/authenticated/slate-files/\(owner)/\(file.sha256)",
+                               body: nil)
     }
 }
